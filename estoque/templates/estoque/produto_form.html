@@ -26,9 +26,8 @@
         </div>
 
         <h2 class="h6 text-secondary text-uppercase mt-2 mb-3">Níveis de estoque</h2>
+        {# Ordem: saldo → estoque mínimo → estoque de alerta #}
         <div class="row">
-          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_minimo %}</div>
-          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_alerta %}</div>
           {% if form.saldo_inicial %}
             <div class="col-sm-4">{% include "includes/campo.html" with campo=form.saldo_inicial %}</div>
           {% else %}
@@ -40,6 +39,8 @@
               <div class="form-text">Altere o saldo pela tela <a href="{% url 'movimentar' %}?produto={{ object.pk }}">Movimentar</a>.</div>
             </div>
           {% endif %}
+          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_minimo %}</div>
+          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_alerta %}</div>
         </div>
       </div>
       <div class="card-footer bg-body d-flex justify-content-end gap-2 p-3">

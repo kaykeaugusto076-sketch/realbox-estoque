@@ -178,10 +178,9 @@ class ProdutoForm(BootstrapMixin, forms.ModelForm):
     estoque_minimo = campo_quantidade("Estoque mínimo", min_value=0,
                                       help_text="Saldo igual ou abaixo = URGENTE.")
     estoque_alerta = campo_quantidade("Estoque de alerta", min_value=0,
-                                      help_text="Saldo igual ou abaixo = AVISO (≥ mínimo).")
+                                      help_text="Saldo igual ou abaixo = aviso.")
     # Só aparece no cadastro de um produto novo. Vira uma ENTRADA no histórico.
-    saldo_inicial = campo_quantidade("Saldo inicial", required=False, min_value=0,
-                                     help_text="Opcional. Gera uma entrada no histórico.")
+    saldo_inicial = campo_quantidade("Saldo inicial", required=False, min_value=0)
 
     class Meta:
         model = Produto

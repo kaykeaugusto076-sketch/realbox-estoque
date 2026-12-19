@@ -185,6 +185,8 @@ Os testes cobrem: soma e subtração do saldo, bloqueio de saldo negativo, cálc
 
 ## Produção no Windows
 
+> **Servidor da empresa com Remote Desktop:** siga o guia passo a passo [INSTALACAO.md](INSTALACAO.md). O script `scripts\instalar_servidor.ps1` faz a instalação completa (banco, `.env`, administrador, início automático, backup diário e atalho para todos os usuários).
+
 1. **Ajuste o `.env`**:
    ```ini
    DEBUG=False
