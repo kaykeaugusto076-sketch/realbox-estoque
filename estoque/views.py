@@ -485,6 +485,8 @@ class UsuarioUpdateView(Permissao, UsuarioAlvoMixin, UpdateView):
     permission_required = "auth.change_user"
     form_class = UsuarioEditarForm
     template_name = "estoque/usuario_form.html"
+    # Não usar "user": esse nome é de quem está logado (barra superior).
+    context_object_name = "usuario_editado"
     success_url = reverse_lazy("usuario_lista")
 
     def get_form_kwargs(self):

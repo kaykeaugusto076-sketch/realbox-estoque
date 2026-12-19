@@ -674,6 +674,11 @@ class CadastroViewTests(BaseTestCase):
 
 
 class UsuarioViewTests(BaseTestCase):
+    def test_editar_usuario_mantem_quem_esta_logado_na_barra(self):
+        r = cliente(self.admin).get(f"/usuarios/{self.funcionario.pk}/editar/")
+        self.assertEqual(r.context["user"], self.admin)
+        self.assertEqual(r.context["object"], self.funcionario)
+
     def test_tela_lista_todas_as_tarefas_com_chave(self):
         r = cliente(self.admin).get(f"/usuarios/{self.funcionario.pk}/editar/")
         for t in TAREFAS:
