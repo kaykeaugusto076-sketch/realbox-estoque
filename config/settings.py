@@ -135,8 +135,13 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'  # destino do collectstatic
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {
-        # Comprime e adiciona hash no nome dos arquivos (cache eterno seguro)
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        # Produção (DEBUG=False): comprime e adiciona hash no nome dos arquivos
+        # (cache eterno seguro); exige rodar `collectstatic` antes de subir.
+        # Desenvolvimento/testes: storage simples, sem precisar de collectstatic.
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
     },
 }
 

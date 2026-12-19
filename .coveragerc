@@ -1,0 +1,10 @@
+[run]
+source = estoque
+branch = True
+omit =
+    estoque/migrations/*
+    estoque/tests.py
+
+[report]
+show_missing = True
+skip_covered = False
