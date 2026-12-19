@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Painel{% endblock %}
+
+{% block content %}
+<h1 class="h4">Olá, {{ user.first_name|default:user.username }}!</h1>
+<p class="text-secondary">
+  Você está conectado como <strong>{{ perfil_usuario|default:"usuário sem perfil" }}</strong>.
+</p>
+
+{% if not perfil_usuario %}
+  <div class="alert alert-warning">
+    Seu usuário ainda não tem um perfil de acesso. Peça ao administrador para liberar.
+  </div>
+{% endif %}
+
+<div class="alert alert-light border">
+  <i class="bi bi-cone-striped"></i> Painel de estoque em construção (Etapa 5).
+</div>
+{% endblock %}
