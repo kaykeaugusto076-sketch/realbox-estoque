@@ -36,4 +36,10 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .form-label.obrigatorio::after { content: " *"; color: var(--rb-urgente); }
 
 .navbar .nav-link.active { font-weight: 600; }
+.navbar .nav-link, .navbar .navbar-brand { white-space: nowrap; }
+
+/* Logo da Real Box (fundo transparente).
+   Barra escura: versão com os tons de cinza clareados (logo-realbox-escuro.png). */
+.logo-navbar { height: 34px; width: auto; }
+.logo-login { max-height: 64px; width: auto; }
 .table > :not(caption) > * > * { vertical-align: middle; }
