@@ -257,6 +257,9 @@ class Movimentacao(models.Model):
     pessoa_retirou = models.CharField(
         "pessoa que retirou", max_length=120, blank=True, help_text="Obrigatório na saída."
     )
+    motivo = models.CharField(
+        "motivo", max_length=200, blank=True, help_text="Obrigatório na devolução."
+    )
     data_hora = models.DateTimeField("data e hora", auto_now_add=True, db_index=True)
     observacao = models.TextField("observação", blank=True)
     # Fotografia do saldo após o lançamento: facilita auditoria no histórico.
@@ -289,6 +292,7 @@ class Movimentacao(models.Model):
     def clean(self):
         super().clean()
         self.pessoa_retirou = (self.pessoa_retirou or "").strip()
+        self.motivo = (self.motivo or "").strip()
         erros = {}
         if self.quantidade is not None and self.quantidade <= 0:
             erros["quantidade"] = "A quantidade deve ser maior que zero."
@@ -297,6 +301,8 @@ class Movimentacao(models.Model):
                 erros["setor"] = "Informe o setor que está retirando o material."
             if not self.pessoa_retirou:
                 erros["pessoa_retirou"] = "Informe o nome de quem retirou o material."
+        if self.tipo == self.Tipo.DEVOLUCAO and not self.motivo:
+            erros["motivo"] = "Informe o motivo da devolução."
         if erros:
             raise ValidationError(erros)
 

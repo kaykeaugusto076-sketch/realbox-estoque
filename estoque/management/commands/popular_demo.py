@@ -102,7 +102,7 @@ class Command(BaseCommand):
         # Uma devolução para o histórico ter os três tipos.
         registrar_movimentacao(produto=Produto.objects.get(codigo="LUV-NIT"), tipo=Movimentacao.Tipo.DEVOLUCAO,
                                quantidade=10, usuario=joao, setor=setores[1],
-                               observacao="Sobra devolvida pela produção")
+                               motivo="Sobra devolvida pela produção")
 
         self.stdout.write(self.style.SUCCESS(
             f"Demonstração criada: {len(PRODUTOS)} produtos, {Movimentacao.objects.count()} movimentações"

@@ -15,6 +15,7 @@ Organização:
 """
 
 import io
+import re
 import os
 import threading
 from decimal import Decimal as D
@@ -29,7 +30,8 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from .acesso import (
-    ADMINISTRADOR, FUNCIONARIO, GESTOR, PERMISSOES_POR_PERFIL, definir_perfil, perfil_do_usuario,
+    ADMINISTRADOR, FUNCIONARIO, GESTOR, PERMISSOES_POR_PERFIL, TAREFAS, TAREFAS_POR_PERFIL,
+    definir_perfil, definir_tarefas, perfil_do_usuario, tarefas_do_usuario,
 )
 from .formatacao import formatar_qtd
 from .forms import MovimentacaoForm, ProdutoForm
@@ -197,8 +199,16 @@ class ServicoMovimentacaoTests(BaseTestCase):
         self.entrada(10)
         self.saida(4)
         registrar_movimentacao(produto=self.produto, tipo="DEVOLUCAO", quantidade=D("1"),
-                               usuario=self.funcionario)
+                               usuario=self.funcionario, motivo="Sobra")
         self.assertEqual(self.saldo(), D("7"))
+
+    def test_devolucao_sem_motivo_e_recusada(self):
+        self.entrada(10)
+        with self.assertRaises(ValidationError) as ctx:
+            registrar_movimentacao(produto=self.produto, tipo="DEVOLUCAO", quantidade=D("1"),
+                                   usuario=self.funcionario, motivo="   ")
+        self.assertIn("motivo", ctx.exception.message_dict)
+        self.assertEqual(self.saldo(), D("10"))
 
     def test_saida_maior_que_saldo_e_bloqueada(self):
         self.entrada(5)
@@ -349,11 +359,31 @@ class FormularioTests(BaseTestCase):
 # Perfis e permissões
 # --------------------------------------------------------------------------
 class PerfisTests(BaseTestCase):
-    def test_grupos_criados_com_as_permissoes_definidas(self):
+    def test_grupos_so_guardam_o_nome_do_perfil(self):
+        for nome in PERMISSOES_POR_PERFIL:
+            self.assertEqual(Group.objects.get(name=nome).permissions.count(), 0, nome)
+
+    def test_perfil_recebe_as_permissoes_das_tarefas_padrao(self):
         for nome, perms in PERMISSOES_POR_PERFIL.items():
-            grupo = Group.objects.get(name=nome)
-            codigos = {f"{p.content_type.app_label}.{p.codename}" for p in grupo.permissions.all()}
-            self.assertEqual(codigos, set(perms), nome)
+            with self.subTest(perfil=nome):
+                u = criar_usuario(f"u-{len(perms)}", nome)
+                self.assertEqual(u.get_all_permissions(), set(perms))
+                self.assertEqual(tarefas_do_usuario(u), TAREFAS_POR_PERFIL[nome])
+
+    def test_definir_tarefas_libera_e_bloqueia(self):
+        u = criar_usuario("y", FUNCIONARIO)
+        definir_tarefas(u, ["movimentar", "produtos"])
+        u = User.objects.get(pk=u.pk)
+        self.assertFalse(u.has_perm("estoque.view_produto"))      # painel bloqueado
+        self.assertTrue(u.has_perm("estoque.add_movimentacao"))
+        self.assertTrue(u.has_perm("estoque.change_produto"))     # produtos liberado
+        self.assertEqual(tarefas_do_usuario(u), ["movimentar", "produtos"])
+        with self.assertRaises(ValueError):
+            definir_tarefas(u, ["voar"])
+
+    def test_superusuario_tem_todas_as_tarefas(self):
+        u = User.objects.create_superuser("root", password=SENHA)
+        self.assertEqual(tarefas_do_usuario(u), [t.codigo for t in TAREFAS])
 
     def test_perfil_do_usuario(self):
         self.assertEqual(perfil_do_usuario(self.funcionario), FUNCIONARIO)
@@ -440,7 +470,13 @@ class LoginTests(BaseTestCase):
 
     def test_usuario_sem_perfil_ve_orientacao(self):
         r = cliente(self.sem_perfil).get("/")
-        self.assertContains(r, "ainda não tem um perfil", status_code=403)
+        self.assertContains(r, "ainda não tem acesso ao painel", status_code=403)
+
+    def test_sem_painel_vai_para_primeira_tela_liberada(self):
+        u = criar_usuario("so-mov", FUNCIONARIO)
+        definir_tarefas(u, ["movimentar"])
+        r = cliente(User.objects.get(pk=u.pk)).get("/")
+        self.assertRedirects(r, "/movimentar/", fetch_redirect_response=False)
 
 
 # --------------------------------------------------------------------------
@@ -483,6 +519,44 @@ class MovimentarViewTests(BaseTestCase):
             "tipo": "ENTRADA", "produto": self.produto.pk, "quantidade": "10,5"})
         self.assertRedirects(r, "/movimentar/?tipo=ENTRADA", fetch_redirect_response=False)
         self.assertEqual(self.saldo(), D("10.5"))
+
+    def test_entrada_esconde_e_descarta_setor_e_pessoa(self):
+        c = cliente(self.funcionario)
+        r = c.get("/movimentar/?tipo=ENTRADA")
+        self.assertContains(r, 'class="row d-none" id="campos-saida"')
+        c.post("/movimentar/", {"tipo": "ENTRADA", "produto": self.produto.pk, "quantidade": "4",
+                                "setor": self.setor.pk, "pessoa_retirou": "Ana"})
+        mov = Movimentacao.objects.latest("pk")
+        self.assertIsNone(mov.setor)
+        self.assertEqual(mov.pessoa_retirou, "")
+        self.assertEqual(self.saldo(), D("4"))
+
+    def test_saida_mostra_setor_e_pessoa(self):
+        r = cliente(self.funcionario).get("/movimentar/?tipo=SAIDA")
+        self.assertContains(r, 'class="row" id="campos-saida"')
+        self.assertContains(r, 'class="col-sm-6" id="col-pessoa"')
+        self.assertContains(r, 'class="col-sm-6 d-none" id="col-motivo"')
+
+    def test_devolucao_mostra_motivo_no_lugar_da_pessoa(self):
+        r = cliente(self.funcionario).get("/movimentar/?tipo=DEVOLUCAO")
+        self.assertContains(r, 'class="col-sm-6 d-none" id="col-pessoa"')
+        self.assertContains(r, 'class="col-sm-6" id="col-motivo"')
+
+    def test_devolucao_exige_motivo(self):
+        r = cliente(self.funcionario).post("/movimentar/", {
+            "tipo": "DEVOLUCAO", "produto": self.produto.pk, "quantidade": "2"})
+        self.assertContains(r, "Na devolução, informe o motivo.")
+        self.assertEqual(self.saldo(), D("0"))
+
+    def test_devolucao_grava_motivo_e_descarta_pessoa(self):
+        cliente(self.funcionario).post("/movimentar/", {
+            "tipo": "DEVOLUCAO", "produto": self.produto.pk, "quantidade": "2",
+            "setor": self.setor.pk, "pessoa_retirou": "Ana", "motivo": " Sobra da produção "})
+        mov = Movimentacao.objects.latest("pk")
+        self.assertEqual(mov.motivo, "Sobra da produção")
+        self.assertEqual(mov.pessoa_retirou, "")
+        self.assertEqual(mov.setor, self.setor)
+        self.assertEqual(self.saldo(), D("2"))
 
     def test_saida_maior_que_saldo_mostra_mensagem(self):
         self.entrada(3)
@@ -599,9 +673,65 @@ class CadastroViewTests(BaseTestCase):
 
 
 class UsuarioViewTests(BaseTestCase):
+    def test_tela_lista_todas_as_tarefas_com_chave(self):
+        r = cliente(self.admin).get(f"/usuarios/{self.funcionario.pk}/editar/")
+        for t in TAREFAS:
+            self.assertContains(r, t.titulo)
+            self.assertContains(r, f'id="tarefa-{t.codigo}"')
+        # Funcionário: painel e movimentar ligados; histórico completo desligado.
+        self.assertContains(r, 'value="movimentar" id="tarefa-movimentar"\n                       checked')
+        self.assertNotContains(r, 'value="historico" id="tarefa-historico"\n                       checked')
+
+    def test_admin_libera_e_bloqueia_tarefas_ao_salvar(self):
+        r = cliente(self.admin).post(f"/usuarios/{self.funcionario.pk}/editar/", {
+            "first_name": "João", "last_name": "", "perfil": FUNCIONARIO, "is_active": "on",
+            "tarefas": ["estoque", "historico", "produtos"]})
+        self.assertRedirects(r, "/usuarios/", fetch_redirect_response=False)
+        joao = User.objects.get(pk=self.funcionario.pk)
+        self.assertEqual(tarefas_do_usuario(joao), ["estoque", "historico", "produtos"])
+        self.assertFalse(joao.has_perm("estoque.add_movimentacao"))
+        # Efeito real: perdeu Movimentar e ganhou Produtos.
+        c = cliente(joao)
+        self.assertEqual(c.get("/movimentar/").status_code, 403)
+        self.assertEqual(c.get("/produtos/").status_code, 200)
+        # A lista mostra que ele foge do padrão do perfil.
+        self.assertContains(cliente(self.admin).get("/usuarios/"), "personalizado")
+
+    def test_admin_nao_bloqueia_a_propria_gestao_de_usuarios(self):
+        admin2 = criar_usuario("admin2", ADMINISTRADOR)
+        r = cliente(admin2).post(f"/usuarios/{admin2.pk}/editar/", {
+            "first_name": "", "last_name": "", "perfil": ADMINISTRADOR, "is_active": "on",
+            "tarefas": ["estoque"]})
+        self.assertContains(r, "Você não pode bloquear a sua própria tarefa")
+        self.assertIn("usuarios", tarefas_do_usuario(User.objects.get(pk=admin2.pk)))
+
+    def test_criar_usuario_com_tarefas_escolhidas(self):
+        cliente(self.admin).post("/usuarios/novo/", {
+            "username": "bia", "first_name": "Bia", "last_name": "", "perfil": FUNCIONARIO,
+            "password1": SENHA, "password2": SENHA, "tarefas": ["movimentar"]})
+        self.assertEqual(tarefas_do_usuario(User.objects.get(username="bia")), ["movimentar"])
+
+    def test_superusuario_aparece_com_acesso_total(self):
+        root = User.objects.create_superuser("root", password=SENHA)
+        r = cliente(root).get(f"/usuarios/{root.pk}/editar/")
+        self.assertContains(r, "administrador principal")
+        html = r.content.decode()
+        chaves = re.findall(r'<input class="form-check-input tarefa-chave".*?>', html, re.S)
+        self.assertEqual(len(chaves), len(TAREFAS))
+        self.assertTrue(all("checked" in c and "disabled" in c for c in chaves))
+
+    def test_formularios_de_usuario_nao_pedem_email(self):
+        c = cliente(self.admin)
+        for url in ("/usuarios/novo/", f"/usuarios/{self.funcionario.pk}/editar/"):
+            with self.subTest(url=url):
+                r = c.get(url)
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("email", r.context["form"].fields)
+                self.assertNotContains(r, 'name="email"')
+
     def test_admin_cria_usuario_com_perfil(self):
         r = cliente(self.admin).post("/usuarios/novo/", {
-            "username": "maria", "first_name": "Maria", "last_name": "", "email": "",
+            "username": "maria", "first_name": "Maria", "last_name": "",
             "perfil": GESTOR, "password1": SENHA, "password2": SENHA})
         self.assertRedirects(r, "/usuarios/", fetch_redirect_response=False)
         maria = User.objects.get(username="maria")
@@ -628,15 +758,15 @@ class UsuarioViewTests(BaseTestCase):
     def test_admin_promove_e_desativa(self):
         c = cliente(self.admin)
         c.post(f"/usuarios/{self.funcionario.pk}/editar/", {
-            "first_name": "João", "last_name": "", "email": "", "perfil": GESTOR, "is_active": "on"})
+            "first_name": "João", "last_name": "", "perfil": GESTOR, "is_active": "on"})
         self.assertEqual(perfil_do_usuario(User.objects.get(pk=self.funcionario.pk)), GESTOR)
         c.post(f"/usuarios/{self.funcionario.pk}/editar/", {
-            "first_name": "João", "last_name": "", "email": "", "perfil": GESTOR})
+            "first_name": "João", "last_name": "", "perfil": GESTOR})
         self.assertFalse(User.objects.get(pk=self.funcionario.pk).is_active)
 
     def test_admin_nao_se_tranca_para_fora(self):
         r = cliente(self.admin).post(f"/usuarios/{self.admin.pk}/editar/", {
-            "first_name": "", "last_name": "", "email": "", "perfil": FUNCIONARIO})
+            "first_name": "", "last_name": "", "perfil": FUNCIONARIO})
         self.assertContains(r, "Você não pode desativar o seu próprio usuário.")
         self.assertContains(r, "Você não pode remover o seu próprio perfil de Administrador.")
         self.assertEqual(perfil_do_usuario(User.objects.get(pk=self.admin.pk)), ADMINISTRADOR)
@@ -673,16 +803,71 @@ class PaginasDeErroTests(BaseTestCase):
 
 
 # --------------------------------------------------------------------------
+# Django Admin: usuários com tarefas liga/desliga
+# --------------------------------------------------------------------------
+class AdminUsuariosTests(BaseTestCase):
+    def test_lista_de_usuarios_no_admin(self):
+        r = cliente(self.admin).get("/admin/auth/user/")
+        self.assertContains(r, "joao")
+        self.assertContains(r, "2 de 7")
+
+    def test_tela_do_usuario_mostra_tarefas_e_nao_permissoes_tecnicas(self):
+        r = cliente(self.admin).get(f"/admin/auth/user/{self.funcionario.pk}/change/")
+        self.assertEqual(r.status_code, 200)
+        for t in TAREFAS:
+            self.assertContains(r, t.titulo)
+        self.assertNotContains(r, 'name="user_permissions"')
+        self.assertNotContains(r, 'name="groups"')
+        self.assertContains(r, 'value="movimentar"\n             id="id_tarefas_1" checked')
+
+    def test_admin_libera_tarefa_e_salva(self):
+        r = cliente(self.admin).post(f"/admin/auth/user/{self.funcionario.pk}/change/", {
+            "username": "joao", "first_name": "João", "last_name": "", "is_active": "on",
+            "perfil": FUNCIONARIO, "tarefas": ["estoque", "movimentar", "produtos"]})
+        self.assertEqual(r.status_code, 302, r.content[:3000])
+        joao = User.objects.get(pk=self.funcionario.pk)
+        self.assertEqual(tarefas_do_usuario(joao), ["estoque", "movimentar", "produtos"])
+        self.assertTrue(joao.has_perm("estoque.change_produto"))
+
+    def test_admin_nao_bloqueia_a_propria_gestao(self):
+        admin2 = criar_usuario("admin2", ADMINISTRADOR)
+        r = cliente(admin2).post(f"/admin/auth/user/{admin2.pk}/change/", {
+            "username": "admin2", "first_name": "", "last_name": "", "is_active": "on",
+            "perfil": ADMINISTRADOR, "tarefas": ["estoque"]})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Você não pode bloquear a sua própria tarefa")
+
+    def test_criar_usuario_pelo_admin(self):
+        r = cliente(self.admin).post("/admin/auth/user/add/", {
+            "username": "carla", "first_name": "Carla", "last_name": "",
+            "password1": SENHA, "password2": SENHA, "perfil": GESTOR, "tarefas": ["estoque", "historico"]})
+        self.assertEqual(r.status_code, 302, r.content[:3000])
+        carla = User.objects.get(username="carla")
+        self.assertEqual(perfil_do_usuario(carla), GESTOR)
+        self.assertEqual(tarefas_do_usuario(carla), ["estoque", "historico"])
+
+    def test_admin_comum_nao_edita_administrador_principal(self):
+        root = User.objects.create_superuser("root", password=SENHA)
+        admin2 = criar_usuario("admin2", ADMINISTRADOR)
+        r = cliente(admin2).get(f"/admin/auth/user/{root.pk}/change/")
+        self.assertNotContains(r, 'name="tarefas"', status_code=r.status_code)
+
+    def test_grupos_nao_aparecem_no_admin(self):
+        self.assertEqual(cliente(self.admin).get("/admin/auth/group/").status_code, 404)
+
+
+# --------------------------------------------------------------------------
 # Comandos de gerenciamento
 # --------------------------------------------------------------------------
 class ComandosTests(TestCase):
     def test_configurar_grupos_e_idempotente(self):
-        Group.objects.get(name=GESTOR).permissions.clear()
+        Group.objects.get(name=GESTOR).delete()
         out = io.StringIO()
         call_command("configurar_grupos", stdout=out)
         call_command("configurar_grupos", stdout=out)
-        self.assertEqual(Group.objects.get(name=GESTOR).permissions.count(), len(PERMISSOES_POR_PERFIL[GESTOR]))
-        self.assertIn("atualizado", out.getvalue())
+        self.assertEqual(Group.objects.filter(name=GESTOR).count(), 1)
+        self.assertIn("criado", out.getvalue())
+        self.assertIn("já existia", out.getvalue())
 
     def test_criar_administrador(self):
         with mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": SENHA}):

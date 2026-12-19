@@ -64,7 +64,7 @@ class MovimentacaoInline(admin.TabularInline):
     """Últimas movimentações do produto, apenas para consulta."""
 
     model = Movimentacao
-    fields = ["data_hora", "tipo", "quantidade", "saldo_apos", "setor", "pessoa_retirou", "usuario_operador"]
+    fields = ["data_hora", "tipo", "quantidade", "saldo_apos", "setor", "pessoa_retirou", "motivo", "usuario_operador"]
     readonly_fields = fields
     extra = 0
     max_num = 0
@@ -118,10 +118,10 @@ class ProdutoAdmin(CadastroAdmin):
 class MovimentacaoAdmin(admin.ModelAdmin):
     list_display = [
         "data_hora", "tipo", "produto", "quantidade", "saldo_apos",
-        "setor", "pessoa_retirou", "usuario_operador",
+        "setor", "pessoa_retirou", "motivo", "usuario_operador",
     ]
     list_filter = ["tipo", "setor", ("data_hora", admin.DateFieldListFilter)]
-    search_fields = ["produto__codigo", "produto__descricao", "pessoa_retirou", "observacao"]
+    search_fields = ["produto__codigo", "produto__descricao", "pessoa_retirou", "motivo", "observacao"]
     list_select_related = ["produto", "setor", "usuario_operador"]
     date_hierarchy = "data_hora"
     list_per_page = 50
@@ -139,3 +139,6 @@ class MovimentacaoAdmin(admin.ModelAdmin):
 admin.site.site_header = "Real Box - Controle de Insumos"
 admin.site.site_title = "Real Box Admin"
 admin.site.index_title = "Administração"
+
+# Usuários (tela simples com as tarefas liga/desliga)
+from . import admin_usuarios  # noqa: E402,F401  (registra o UsuarioAdmin)

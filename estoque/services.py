@@ -22,7 +22,7 @@ from .models import Movimentacao, Produto
 
 @transaction.atomic
 def registrar_movimentacao(
-    *, produto, tipo, quantidade, usuario, setor=None, pessoa_retirou="", observacao=""
+    *, produto, tipo, quantidade, usuario, setor=None, pessoa_retirou="", motivo="", observacao=""
 ):
     """
     Registra uma movimentação e atualiza o saldo do produto.
@@ -44,9 +44,10 @@ def registrar_movimentacao(
         setor=setor,
         usuario_operador=usuario,
         pessoa_retirou=(pessoa_retirou or "").strip(),
+        motivo=(motivo or "").strip(),
         observacao=(observacao or "").strip(),
     )
-    mov.full_clean()  # quantidade > 0, setor/pessoa na saída etc.
+    mov.full_clean()  # quantidade > 0, setor/pessoa na saída, motivo na devolução etc.
 
     if mov.tipo == Movimentacao.Tipo.SAIDA and mov.quantidade > produto.saldo_atual:
         raise ValidationError({

@@ -1,0 +1,24 @@
+{# Lista de tarefas com chave liga/desliga (Django Admin → Usuários). #}
+<div class="rb-tarefas{% if desabilitado %} rb-desabilitado{% endif %}" data-presets="{{ presets_json }}">
+  <div class="rb-topo">
+    <strong class="rb-contador">{{ tarefas|length }}</strong>
+    {% if not desabilitado %}
+      <span class="rb-botoes">
+        <button type="button" class="button rb-todas">Liberar todas</button>
+        <button type="button" class="button rb-nenhuma">Bloquear todas</button>
+      </span>
+    {% endif %}
+  </div>
+  {% for item in tarefas %}
+    <label class="rb-tarefa{% if item.marcada %} rb-on{% endif %}" for="{{ item.id }}">
+      <span class="rb-texto">
+        <span class="rb-titulo">{{ item.t.titulo }}</span>
+        <span class="rb-desc">{{ item.t.descricao }}</span>
+      </span>
+      <span class="rb-estado"></span>
+      <input type="checkbox" class="rb-chave" name="{{ widget.name }}" value="{{ item.t.codigo }}"
+             id="{{ item.id }}"{% if item.marcada %} checked{% endif %}{% if desabilitado %} disabled{% endif %}>
+      <span class="rb-switch" aria-hidden="true"></span>
+    </label>
+  {% endfor %}
+</div>

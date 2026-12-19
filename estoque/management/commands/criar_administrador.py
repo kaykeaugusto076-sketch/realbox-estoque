@@ -29,7 +29,6 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--username", required=True)
         parser.add_argument("--nome", default="", help="Nome completo (opcional).")
-        parser.add_argument("--email", default="")
         parser.add_argument(
             "--no-input", action="store_true",
             help=f"Não perguntar a senha; usar a variável de ambiente {ENV_SENHA}.",
@@ -51,14 +50,14 @@ class Command(BaseCommand):
         return senha
 
     @transaction.atomic
-    def handle(self, *args, username, nome, email, no_input, **options):
+    def handle(self, *args, username, nome, no_input, **options):
         User = get_user_model()
         if User.objects.filter(username__iexact=username).exists():
             raise CommandError(f'O usuário "{username}" já existe.')
 
         partes = nome.split(maxsplit=1)
         user = User(
-            username=username, email=email,
+            username=username,
             first_name=partes[0] if partes else "",
             last_name=partes[1] if len(partes) > 1 else "",
             is_superuser=True,

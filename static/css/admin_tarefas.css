@@ -1,0 +1,40 @@
+/* Django Admin → Usuários: lista de tarefas com chave liga/desliga.
+   Usa as variáveis de cor do próprio Admin (funciona no tema claro e escuro). */
+.rb-tarefas { max-width: 760px; }
+.rb-topo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
+.rb-contador { font-size: 1rem; }
+.rb-botoes .button { margin-left: .3rem; }
+
+.rb-tarefa { position: relative;
+  display: flex; align-items: center; gap: 1rem;
+  padding: .85rem 1rem; margin-bottom: .45rem;
+  border: 1px solid var(--hairline-color, #ddd); border-radius: 8px;
+  cursor: pointer; user-select: none; transition: background .15s, border-color .15s;
+  /* o Admin costuma flutuar <label>; aqui não */
+  float: none !important; width: auto !important; padding-left: 1rem !important;
+}
+.rb-tarefa:hover { border-color: var(--link-fg, #417690); }
+.rb-texto { flex: 1; display: flex; flex-direction: column; gap: .15rem; }
+.rb-titulo { font-weight: 600; font-size: .95rem; color: var(--body-fg, #333); }
+.rb-desc { font-size: .8rem; color: var(--body-quiet-color, #666); }
+
+/* Texto do estado */
+.rb-estado::after { content: "Bloqueado"; font-size: .75rem; font-weight: 600; color: var(--body-quiet-color, #888); }
+.rb-on .rb-estado::after { content: "Liberado"; color: #198754; }
+
+/* Chave (o checkbox real fica escondido; o <label> inteiro é clicável) */
+.rb-chave { position: absolute; opacity: 0; pointer-events: none; }
+.rb-switch {
+  position: relative; flex: 0 0 auto; width: 46px; height: 26px; border-radius: 13px;
+  background: #adb5bd; transition: background .15s;
+}
+.rb-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.rb-on { background: rgba(25, 135, 84, .10); border-color: rgba(25, 135, 84, .45); }
+.rb-on .rb-switch { background: #198754; }
+.rb-on .rb-switch::after { transform: translateX(20px); }
+.rb-chave:focus-visible + .rb-switch { outline: 2px solid var(--link-fg, #417690); outline-offset: 2px; }
+
+.rb-desabilitado .rb-tarefa { cursor: not-allowed; opacity: .75; }

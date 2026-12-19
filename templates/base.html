@@ -15,9 +15,9 @@
 {% if user.is_authenticated %}
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
   <div class="container-fluid">
-    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="{% url 'painel' %}">
+    {# Só o logo: o nome da empresa já está na imagem. #}
+    <a class="navbar-brand d-flex align-items-center" href="{% url 'painel' %}" title="Real Box · Controle de Insumos">
       <img src="{% static 'img/logo-realbox-escuro.png' %}" alt="Real Box - A solução em vidro!" class="logo-navbar">
-      <span>Real Box <small class="text-secondary fw-normal d-none d-xxl-inline">Insumos</small></span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
             aria-controls="menu" aria-expanded="false" aria-label="Abrir menu">
@@ -51,7 +51,7 @@
           <li class="nav-item"><a class="nav-link {% menu_ativo '/usuarios/' %}" href="{% url 'usuario_lista' %}"><i class="bi bi-people"></i> Usuários</a></li>
         {% endif %}
         {% if user.is_staff %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Admin</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}" title="Admin do Django"><i class="bi bi-gear"></i><span class="d-lg-none d-xxl-inline"> Admin</span></a></li>
         {% endif %}
       </ul>
       <div class="d-flex align-items-center gap-3 text-light py-2 py-lg-0">

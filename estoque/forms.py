@@ -4,7 +4,10 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm, UserCreationForm
 
-from .acesso import ADMINISTRADOR, PERFIS, perfil_do_usuario
+from .acesso import (
+    ADMINISTRADOR, PERFIS, TAREFA_USUARIOS, TAREFAS, TAREFAS_POR_PERFIL, perfil_do_usuario,
+    tarefas_do_usuario,
+)
 from .models import Categoria, Movimentacao, Produto, Setor, StatusEstoque
 
 User = get_user_model()
@@ -102,6 +105,8 @@ class MovimentacaoForm(BootstrapMixin, forms.Form):
         empty_label="Selecione o setor…",
     )
     pessoa_retirou = forms.CharField(label="Pessoa que retirou", max_length=120, required=False)
+    motivo = forms.CharField(label="Motivo", max_length=200, required=False,
+                             widget=forms.TextInput(attrs={"placeholder": "Ex.: sobra da produção, item com defeito…"}))
     observacao = forms.CharField(label="Observação", required=False,
                                  widget=forms.Textarea(attrs={"rows": 2}))
 
@@ -121,7 +126,20 @@ class MovimentacaoForm(BootstrapMixin, forms.Form):
 
     def clean(self):
         dados = super().clean()
-        if dados.get("tipo") == Movimentacao.Tipo.SAIDA:
+        tipo = dados.get("tipo")
+        # A tela só mostra os campos de cada tipo; aqui descartamos o que não se aplica:
+        #   entrada  -> sem setor, pessoa ou motivo (é reposição de estoque)
+        #   saída    -> setor e pessoa obrigatórios, sem motivo
+        #   devolução-> setor opcional e motivo obrigatório, sem pessoa
+        if tipo == Movimentacao.Tipo.ENTRADA:
+            dados["setor"] = None
+        if tipo != Movimentacao.Tipo.SAIDA:
+            dados["pessoa_retirou"] = ""
+        if tipo != Movimentacao.Tipo.DEVOLUCAO:
+            dados["motivo"] = ""
+        elif not (dados.get("motivo") or "").strip():
+            self.add_error("motivo", "Na devolução, informe o motivo.")
+        if tipo == Movimentacao.Tipo.SAIDA:
             if not dados.get("setor"):
                 self.add_error("setor", "Na saída, informe o setor que está retirando.")
             if not (dados.get("pessoa_retirou") or "").strip():
@@ -206,18 +224,39 @@ class ProdutoForm(BootstrapMixin, forms.ModelForm):
 PERFIL_CHOICES = [(p, p) for p in reversed(PERFIS)]  # Funcionário, Gestor, Administrador
 
 
-class UsuarioCriarForm(BootstrapMixin, UserCreationForm):
+class TarefasMixin:
+    """
+    Campo "tarefas": uma chave liga/desliga para cada tarefa do sistema.
+    O template desenha cada opção (ver usuario_form.html); aqui só validamos.
+    """
+
+    def _criar_campo_tarefas(self, iniciais):
+        self.fields["tarefas"] = forms.MultipleChoiceField(
+            label="Tarefas liberadas", required=False,
+            choices=[(t.codigo, t.titulo) for t in TAREFAS],
+            widget=forms.CheckboxSelectMultiple, initial=iniciais,
+        )
+
+    def tarefas_para_tela(self):
+        """Lista (tarefa, marcada?) para o template montar as chaves."""
+        campo = self["tarefas"]
+        marcadas = set(campo.value() or [])
+        return [(t, t.codigo in marcadas) for t in TAREFAS]
+
+
+class UsuarioCriarForm(TarefasMixin, BootstrapMixin, UserCreationForm):
     perfil = forms.ChoiceField(label="Perfil de acesso", choices=PERFIL_CHOICES)
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ["username", "first_name", "last_name", "email"]
+        fields = ["username", "first_name", "last_name"]  # sem e-mail: o sistema não usa
         labels = {"username": "Usuário (login)", "first_name": "Nome", "last_name": "Sobrenome"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # O UserCreationForm do Django tem a opção "senha utilizável"; aqui é sempre sim.
         self.fields.pop("usable_password", None)
+        self._criar_campo_tarefas(TAREFAS_POR_PERFIL[PERFIL_CHOICES[0][0]])
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
@@ -226,12 +265,12 @@ class UsuarioCriarForm(BootstrapMixin, UserCreationForm):
         return username
 
 
-class UsuarioEditarForm(BootstrapMixin, forms.ModelForm):
+class UsuarioEditarForm(TarefasMixin, BootstrapMixin, forms.ModelForm):
     perfil = forms.ChoiceField(label="Perfil de acesso", choices=PERFIL_CHOICES)
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "is_active"]
+        fields = ["first_name", "last_name", "is_active"]
         labels = {"first_name": "Nome", "last_name": "Sobrenome",
                   "is_active": "Ativo (pode fazer login)"}
 
@@ -239,6 +278,11 @@ class UsuarioEditarForm(BootstrapMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.editor = editor
         self.fields["perfil"].initial = perfil_do_usuario(self.instance)
+        self._criar_campo_tarefas(tarefas_do_usuario(self.instance))
+        # O administrador principal (superusuário) sempre tem acesso total.
+        self.acesso_total = self.instance.is_superuser
+        if self.acesso_total:
+            self.fields["tarefas"].disabled = True
 
     def clean(self):
         dados = super().clean()
@@ -248,6 +292,9 @@ class UsuarioEditarForm(BootstrapMixin, forms.ModelForm):
                 self.add_error("is_active", "Você não pode desativar o seu próprio usuário.")
             if dados.get("perfil") and dados["perfil"] != ADMINISTRADOR:
                 self.add_error("perfil", "Você não pode remover o seu próprio perfil de Administrador.")
+            if TAREFA_USUARIOS not in (dados.get("tarefas") or []) and not self.acesso_total:
+                self.add_error("tarefas", "Você não pode bloquear a sua própria tarefa "
+                                          "\"Gerenciar usuários e acessos\".")
         return dados
 
 

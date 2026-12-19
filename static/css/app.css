@@ -43,3 +43,12 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .logo-navbar { height: 34px; width: auto; }
 .logo-login { max-height: 64px; width: auto; }
 .table > :not(caption) > * > * { vertical-align: middle; }
+
+/* Tela de usuário: lista de tarefas com chave liga/desliga.
+   A linha inteira é clicável (é um <label>); ligada fica com fundo verde claro. */
+.tarefa { cursor: pointer; border-radius: .5rem !important; margin-bottom: .25rem; border: 1px solid var(--bs-border-color) !important; }
+.tarefa .tarefa-icone { color: var(--bs-secondary-color); width: 1.75rem; text-align: center; }
+.tarefa.tarefa-on { background: var(--bs-success-bg-subtle); border-color: var(--bs-success-border-subtle) !important; }
+.tarefa.tarefa-on .tarefa-icone { color: var(--bs-success); }
+.tarefa .form-switch .form-check-input { width: 3em; height: 1.5em; cursor: pointer; }
+.tarefa .form-check-input:checked { background-color: var(--bs-success); border-color: var(--bs-success); }

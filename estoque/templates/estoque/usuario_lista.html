@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
     <h1 class="h4 mb-0"><i class="bi bi-people"></i> Usuários</h1>
-    <small class="text-secondary">Crie acessos e defina o perfil de cada pessoa.</small>
+    <small class="text-secondary">Crie acessos e, em <strong>Editar</strong>, ligue ou desligue cada tarefa que a pessoa pode fazer.</small>
   </div>
   {% if perms.auth.add_user %}
     <a href="{% url 'usuario_novo' %}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Novo usuário</a>
@@ -25,6 +25,8 @@
     <strong><i class="bi bi-shield-lock"></i> Administrador</strong>
     <span class="text-secondary">Tudo do Gestor + gestão de usuários e acessos.</span>
   </div></div>
+  <div class="col-12 text-secondary"><i class="bi bi-info-circle"></i>
+    O perfil é só o ponto de partida: as tarefas de cada pessoa podem ser ajustadas uma a uma.</div>
 </div>
 
 <form method="get" class="d-flex gap-2 mb-3" role="search" style="max-width: 420px">
@@ -36,7 +38,7 @@
   <div class="table-responsive">
     <table class="table table-hover mb-0">
       <thead class="table-light">
-        <tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th>
+        <tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Tarefas</th><th>Situação</th>
             <th class="d-none d-md-table-cell">Último acesso</th><th class="text-end">Ações</th></tr>
       </thead>
       <tbody>
@@ -50,6 +52,10 @@
             {% elif u.perfil %}<span class="badge text-bg-info">{{ u.perfil }}</span>
             {% else %}<span class="badge text-bg-warning">Sem perfil</span>{% endif %}
           </td>
+          <td class="text-nowrap">
+            <span class="fw-semibold">{{ u.qtd_tarefas }}</span><span class="text-secondary"> de {{ total_tarefas }}</span>
+            {% if u.personalizado %}<span class="badge text-bg-light border ms-1" title="Diferente do padrão do perfil">personalizado</span>{% endif %}
+          </td>
           <td>{% if u.is_active %}<span class="badge text-bg-success">Ativo</span>{% else %}<span class="badge text-bg-secondary">Desativado</span>{% endif %}</td>
           <td class="d-none d-md-table-cell text-secondary">{{ u.last_login|date:"d/m/Y H:i"|default:"nunca" }}</td>
           <td class="text-end text-nowrap">
@@ -62,7 +68,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-center text-secondary py-5">Nenhum usuário encontrado.</td></tr>
+        <tr><td colspan="7" class="text-center text-secondary py-5">Nenhum usuário encontrado.</td></tr>
       {% endfor %}
       </tbody>
     </table>

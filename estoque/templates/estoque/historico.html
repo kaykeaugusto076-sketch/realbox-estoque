@@ -38,7 +38,7 @@
         <tr>
           <th>Data/hora</th><th>Tipo</th><th>Produto</th><th class="num">Qtd.</th>
           <th class="num d-none d-md-table-cell">Saldo após</th><th>Setor</th>
-          <th class="d-none d-md-table-cell">Retirado por</th><th class="d-none d-lg-table-cell">Operador</th>
+          <th class="d-none d-md-table-cell">Retirado por / Motivo</th><th class="d-none d-lg-table-cell">Operador</th>
           <th class="d-none d-xl-table-cell">Observação</th>
         </tr>
       </thead>
@@ -53,7 +53,9 @@
           </td>
           <td class="num d-none d-md-table-cell text-secondary">{{ m.saldo_apos|qtd|default:"—" }}</td>
           <td>{{ m.setor|default:"—" }}</td>
-          <td class="d-none d-md-table-cell">{{ m.pessoa_retirou|default:"—" }}</td>
+          <td class="d-none d-md-table-cell">
+            {% if m.motivo %}<span class="text-secondary small">Motivo:</span> {{ m.motivo }}{% else %}{{ m.pessoa_retirou|default:"—" }}{% endif %}
+          </td>
           <td class="d-none d-lg-table-cell text-secondary">{{ m.usuario_operador.get_full_name|default:m.usuario_operador.username }}</td>
           <td class="d-none d-xl-table-cell small text-secondary">{{ m.observacao|truncatechars:60 }}</td>
         </tr>

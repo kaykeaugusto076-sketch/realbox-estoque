@@ -42,11 +42,15 @@
           <div class="col-sm-5">{% include "includes/campo.html" with campo=form.quantidade %}</div>
         </div>
 
-        {# Campos exigidos só na saída (o JavaScript marca/desmarca o asterisco) #}
-        <div class="row" id="campos-saida">
+        {# Campos por tipo (o JavaScript troca ao clicar): #}
+        {#   entrada: nenhum · saída: setor + pessoa (obrigatórios) · devolução: setor + motivo #}
+        {% with tipo=form.tipo.value %}
+        <div class="row{% if tipo == 'ENTRADA' %} d-none{% endif %}" id="campos-saida">
           <div class="col-sm-6">{% include "includes/campo.html" with campo=form.setor %}</div>
-          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.pessoa_retirou %}</div>
+          <div class="col-sm-6{% if tipo == 'DEVOLUCAO' %} d-none{% endif %}" id="col-pessoa">{% include "includes/campo.html" with campo=form.pessoa_retirou %}</div>
+          <div class="col-sm-6{% if tipo != 'DEVOLUCAO' %} d-none{% endif %}" id="col-motivo">{% include "includes/campo.html" with campo=form.motivo %}</div>
         </div>
+        {% endwith %}
         {% include "includes/campo.html" with campo=form.observacao %}
 
         <div class="d-flex gap-2">
@@ -71,6 +75,7 @@
           <div class="small mt-1">
             {{ m.quantidade|qtd }} {{ m.produto.unidade_medida }} · {{ m.produto.descricao }}
             {% if m.setor %}<span class="text-secondary">· {{ m.setor }}{% if m.pessoa_retirou %} ({{ m.pessoa_retirou }}){% endif %}</span>{% endif %}
+            {% if m.motivo %}<span class="text-secondary">· Motivo: {{ m.motivo }}</span>{% endif %}
           </div>
         </div>
       {% empty %}
@@ -93,7 +98,12 @@
   const caixa = document.getElementById("info-saldo");
   const qtd = document.getElementById("{{ form.quantidade.id_for_label }}");
   const radios = document.querySelectorAll('input[name="tipo"]');
-  const labelsSaida = document.querySelectorAll('#campos-saida .form-label');
+  const camposSaida = document.getElementById("campos-saida");
+  const colPessoa = document.getElementById("col-pessoa");
+  const colMotivo = document.getElementById("col-motivo");
+  const labelSetor = document.querySelector('label[for="{{ form.setor.id_for_label }}"]');
+  const labelPessoa = colPessoa.querySelector(".form-label");
+  const labelMotivo = colMotivo.querySelector(".form-label");
 
   const tipoAtual = () => (document.querySelector('input[name="tipo"]:checked') || {}).value;
   const numero = (txt) => parseFloat(String(txt).replace(/\./g, "").replace(",", ".")) || 0;
@@ -113,9 +123,16 @@
     caixa.classList.remove("d-none");
   }
 
-  // Setor e pessoa são obrigatórios apenas na saída.
+  // Entrada: sem setor/pessoa/motivo. Saída: setor e pessoa obrigatórios.
+  // Devolução: setor opcional e motivo obrigatório no lugar da pessoa.
   function atualizarTipo() {
-    labelsSaida.forEach((l) => l.classList.toggle("obrigatorio", tipoAtual() === "SAIDA"));
+    const tipo = tipoAtual();
+    camposSaida.classList.toggle("d-none", tipo === "ENTRADA");
+    colPessoa.classList.toggle("d-none", tipo === "DEVOLUCAO");
+    colMotivo.classList.toggle("d-none", tipo !== "DEVOLUCAO");
+    labelSetor.classList.toggle("obrigatorio", tipo === "SAIDA");
+    labelPessoa.classList.toggle("obrigatorio", tipo === "SAIDA");
+    labelMotivo.classList.add("obrigatorio");
     atualizarSaldo();
   }
 

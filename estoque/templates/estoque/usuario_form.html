@@ -2,48 +2,137 @@
 {% block title %}{% if object %}Editar {{ object.username }}{% else %}Novo usuário{% endif %}{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-9 col-lg-6">
-    <nav aria-label="breadcrumb"><ol class="breadcrumb">
-      <li class="breadcrumb-item"><a href="{% url 'usuario_lista' %}">Usuários</a></li>
-      <li class="breadcrumb-item active">{% if object %}{{ object.username }}{% else %}Novo{% endif %}</li>
-    </ol></nav>
-    <h1 class="h4 mb-3">{% if object %}Editar usuário <span class="text-secondary">{{ object.username }}</span>{% else %}Novo usuário{% endif %}</h1>
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'usuario_lista' %}">Usuários</a></li>
+  <li class="breadcrumb-item active">{% if object %}{{ object.username }}{% else %}Novo{% endif %}</li>
+</ol></nav>
+<h1 class="h4 mb-3">{% if object %}Editar usuário <span class="text-secondary">{{ object.username }}</span>{% else %}Novo usuário{% endif %}</h1>
 
-    <form method="post" class="card shadow-sm border-0" novalidate autocomplete="off">
-      {% csrf_token %}
-      <div class="card-body p-4">
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+<form method="post" novalidate autocomplete="off" id="form-usuario">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
 
-        {% if form.username %}{% include "includes/campo.html" with campo=form.username %}{% endif %}
-        <div class="row">
-          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.first_name %}</div>
-          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.last_name %}</div>
-        </div>
-        {% include "includes/campo.html" with campo=form.email %}
-
-        <div class="p-3 bg-body-tertiary rounded mb-3">
-          {% include "includes/campo.html" with campo=form.perfil %}
-          {% if form.is_active %}{% include "includes/campo.html" with campo=form.is_active %}{% endif %}
-        </div>
-
-        {% if form.password1 %}
+  <div class="row g-4">
+    {# ---------------- Dados da pessoa ---------------- #}
+    <div class="col-lg-5">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-body fw-semibold"><i class="bi bi-person"></i> Dados da pessoa</div>
+        <div class="card-body p-4">
+          {% if form.username %}{% include "includes/campo.html" with campo=form.username %}{% endif %}
           <div class="row">
-            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password1 %}</div>
-            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password2 %}</div>
+            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.first_name %}</div>
+            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.last_name %}</div>
           </div>
-        {% endif %}
-      </div>
-      <div class="card-footer bg-body d-flex justify-content-between gap-2 p-3">
-        {% if object %}
-          <a href="{% url 'usuario_senha' object.pk %}" class="btn btn-outline-secondary"><i class="bi bi-key"></i> Trocar senha</a>
-        {% else %}<span></span>{% endif %}
-        <div class="d-flex gap-2">
-          <a href="{% url 'usuario_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
-          <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+
+          {% include "includes/campo.html" with campo=form.perfil %}
+          <div class="form-text mt-n2 mb-3">
+            Ao trocar o perfil, as tarefas padrão dele são marcadas ao lado. Depois é só ligar ou desligar o que quiser.
+          </div>
+
+          {% if form.is_active %}{% include "includes/campo.html" with campo=form.is_active %}{% endif %}
+
+          {% if form.password1 %}
+            <div class="row">
+              <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password1 %}</div>
+              <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password2 %}</div>
+            </div>
+          {% endif %}
+
+          {% if object %}
+            <a href="{% url 'usuario_senha' object.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-key"></i> Trocar senha</a>
+          {% endif %}
         </div>
       </div>
-    </form>
+    </div>
+
+    {# ---------------- Tarefas liberadas ---------------- #}
+    <div class="col-lg-7">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="fw-semibold"><i class="bi bi-ui-checks"></i> Tarefas liberadas
+            <span class="badge text-bg-primary ms-1" id="contador-tarefas"></span></span>
+          {% if not form.acesso_total %}
+            <span class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-success" id="marcar-todas"><i class="bi bi-check2-all"></i> Liberar todas</button>
+              <button type="button" class="btn btn-outline-secondary" id="desmarcar-todas"><i class="bi bi-x-lg"></i> Bloquear todas</button>
+            </span>
+          {% endif %}
+        </div>
+
+        {% if form.acesso_total %}
+          <div class="alert alert-dark rounded-0 mb-0 small">
+            <i class="bi bi-shield-lock"></i> Este é o <strong>administrador principal</strong>: tem acesso a todas as tarefas, sempre.
+          </div>
+        {% else %}
+          <div class="px-3 pt-3 small text-secondary">Clique em uma tarefa para liberar <span class="text-success fw-semibold">(ligado)</span> ou bloquear <span class="fw-semibold">(desligado)</span>. Depois clique em <strong>Salvar</strong>.</div>
+        {% endif %}
+        {% for erro in form.tarefas.errors %}<div class="alert alert-danger m-3 mb-0 py-2 small">{{ erro }}</div>{% endfor %}
+
+        <div class="list-group list-group-flush p-2" id="lista-tarefas">
+          {% for tarefa, marcada in form.tarefas_para_tela %}
+            <label class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3 tarefa{% if marcada %} tarefa-on{% endif %}" for="tarefa-{{ tarefa.codigo }}">
+              <i class="bi {{ tarefa.icone }} fs-4 tarefa-icone"></i>
+              <span class="flex-fill">
+                <span class="d-block fw-semibold">{{ tarefa.titulo }}</span>
+                <small class="text-secondary">{{ tarefa.descricao }}</small>
+              </span>
+              <span class="form-check form-switch m-0">
+                <input class="form-check-input tarefa-chave" type="checkbox" role="switch"
+                       name="tarefas" value="{{ tarefa.codigo }}" id="tarefa-{{ tarefa.codigo }}"
+                       {% if marcada %}checked{% endif %} {% if form.acesso_total %}disabled{% endif %}>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
   </div>
-</div>
+
+  <div class="d-flex justify-content-end gap-2 mt-4">
+    <a href="{% url 'usuario_lista' %}" class="btn btn-outline-secondary btn-lg">Cancelar</a>
+    <button type="submit" class="btn btn-primary btn-lg px-5"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+
+{{ tarefas_por_perfil|json_script:"tarefas-por-perfil" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const presets = JSON.parse(document.getElementById("tarefas-por-perfil").textContent);
+  const chaves = Array.from(document.querySelectorAll(".tarefa-chave"));
+  const contador = document.getElementById("contador-tarefas");
+  const perfil = document.getElementById("{{ form.perfil.id_for_label }}");
+
+  // Pinta a linha (ligada/desligada) e atualiza o contador "X de Y".
+  function atualizar() {
+    let ligadas = 0;
+    chaves.forEach((c) => {
+      c.closest(".tarefa").classList.toggle("tarefa-on", c.checked);
+      if (c.checked) ligadas++;
+    });
+    contador.textContent = `${ligadas} de ${chaves.length}`;
+  }
+
+  function marcar(fn) {
+    chaves.forEach((c) => { if (!c.disabled) c.checked = fn(c); });
+    atualizar();
+  }
+
+  chaves.forEach((c) => c.addEventListener("change", atualizar));
+  const todas = document.getElementById("marcar-todas");
+  const nenhuma = document.getElementById("desmarcar-todas");
+  if (todas) todas.addEventListener("click", () => marcar(() => true));
+  if (nenhuma) nenhuma.addEventListener("click", () => marcar(() => false));
+
+  // Trocar o perfil marca as tarefas padrão daquele perfil.
+  perfil.addEventListener("change", () => {
+    const padrao = presets[perfil.value] || [];
+    marcar((c) => padrao.includes(c.value));
+  });
+
+  atualizar();
+})();
+</script>
 {% endblock %}

@@ -74,8 +74,21 @@ class PainelView(ListView):
     paginate_by = ITENS_POR_PAGINA
 
     def dispatch(self, request, *args, **kwargs):
-        # Usuário logado sem perfil: mostra orientação em vez de um erro seco.
-        if not request.user.has_perm("estoque.view_produto"):
+        # Sem a tarefa "Ver o painel": leva para a primeira tela liberada;
+        # se não tiver nenhuma, mostra orientação em vez de um erro seco.
+        u = request.user
+        if not u.has_perm("estoque.view_produto"):
+            alternativas = [
+                (acesso.PERM_MOVIMENTAR, "movimentar"),
+                (acesso.PERM_HISTORICO_COMPLETO, "historico"),
+                ("estoque.change_produto", "produto_lista"),
+                ("estoque.change_categoria", "categoria_lista"),
+                ("estoque.change_setor", "setor_lista"),
+                ("auth.view_user", "usuario_lista"),
+            ]
+            for perm, url in alternativas:
+                if u.has_perm(perm):
+                    return redirect(url)
             return render(request, "estoque/sem_perfil.html", status=403)
         return super().dispatch(request, *args, **kwargs)
 
@@ -145,7 +158,8 @@ class MovimentarView(Permissao, FormView):
             mov = registrar_movimentacao(
                 produto=d["produto"], tipo=d["tipo"], quantidade=d["quantidade"],
                 usuario=self.request.user, setor=d.get("setor"),
-                pessoa_retirou=d.get("pessoa_retirou", ""), observacao=d.get("observacao", ""),
+                pessoa_retirou=d.get("pessoa_retirou", ""), motivo=d.get("motivo", ""),
+                observacao=d.get("observacao", ""),
             )
         except ValidationError as erro:
             _copiar_erros(erro, form)
@@ -220,13 +234,13 @@ class HistoricoView(Permissao, ListView):
         resp.write("﻿")  # BOM: o Excel reconhece os acentos
         w = csv.writer(resp, delimiter=";")
         w.writerow(["Data/hora", "Tipo", "Código", "Descrição", "Quantidade", "Unidade",
-                    "Saldo após", "Setor", "Pessoa que retirou", "Operador", "Observação"])
+                    "Saldo após", "Setor", "Pessoa que retirou", "Motivo", "Operador", "Observação"])
         for m in qs.iterator(chunk_size=2000):
             w.writerow([
                 timezone.localtime(m.data_hora).strftime("%d/%m/%Y %H:%M"), m.get_tipo_display(),
                 m.produto.codigo, m.produto.descricao, formatar_qtd(m.quantidade),
                 m.produto.unidade_medida, formatar_qtd(m.saldo_apos), m.setor or "",
-                m.pessoa_retirou, m.usuario_operador.get_username(), m.observacao,
+                m.pessoa_retirou, m.motivo, m.usuario_operador.get_username(), m.observacao,
             ])
         return resp
 
@@ -438,8 +452,12 @@ class UsuarioListView(Permissao, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["filtro"] = self.filtro
+        total = len(acesso.TAREFAS)
         for u in ctx["usuarios"]:
             u.perfil = acesso.perfil_do_usuario(u)
+            u.qtd_tarefas = len(acesso.tarefas_do_usuario(u))
+            u.personalizado = acesso.tarefas_personalizadas(u, u.perfil)
+        ctx["total_tarefas"] = total
         return ctx
 
 
@@ -449,10 +467,15 @@ class UsuarioCreateView(Permissao, CreateView):
     template_name = "estoque/usuario_form.html"
     success_url = reverse_lazy("usuario_lista")
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["tarefas_por_perfil"] = acesso.TAREFAS_POR_PERFIL
+        return ctx
+
     @transaction.atomic
     def form_valid(self, form):
         self.object = form.save()
-        acesso.definir_perfil(self.object, form.cleaned_data["perfil"])
+        acesso.definir_perfil(self.object, form.cleaned_data["perfil"], form.cleaned_data["tarefas"])
         messages.success(self.request,
                          f'Usuário "{self.object.username}" criado como {form.cleaned_data["perfil"]}.')
         return HttpResponseRedirect(self.success_url)
@@ -469,10 +492,17 @@ class UsuarioUpdateView(Permissao, UsuarioAlvoMixin, UpdateView):
         kwargs["editor"] = self.request.user
         return kwargs
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["tarefas_por_perfil"] = acesso.TAREFAS_POR_PERFIL
+        return ctx
+
     @transaction.atomic
     def form_valid(self, form):
         self.object = form.save()
-        acesso.definir_perfil(self.object, form.cleaned_data["perfil"])
+        # Superusuário mantém acesso total; os demais ficam com as tarefas marcadas.
+        tarefas = None if self.object.is_superuser else form.cleaned_data["tarefas"]
+        acesso.definir_perfil(self.object, form.cleaned_data["perfil"], tarefas)
         messages.success(self.request, f'Usuário "{self.object.username}" atualizado.')
         return HttpResponseRedirect(self.success_url)
 
