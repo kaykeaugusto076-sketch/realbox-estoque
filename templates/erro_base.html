@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% comment %}
+  Base das páginas de erro. Não usa nada que dependa do banco, para funcionar
+  mesmo quando o próprio erro vem do banco (500).
+{% endcomment %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-8 col-lg-6 text-center">
+    <div class="display-1 fw-bold text-secondary">{% block codigo %}{% endblock %}</div>
+    <h1 class="h4 mt-2">{% block titulo %}{% endblock %}</h1>
+    <p class="text-secondary">{% block mensagem %}{% endblock %}</p>
+    <a href="/" class="btn btn-primary mt-2"><i class="bi bi-house"></i> Voltar ao painel</a>
+  </div>
+</div>
+{% endblock %}

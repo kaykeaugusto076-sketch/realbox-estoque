@@ -1,0 +1,39 @@
+/* Real Box - ajustes visuais sobre o Bootstrap 5 */
+
+:root {
+  --rb-ok: #198754;
+  --rb-aviso: #fd7e14;   /* laranja (o "warning" padrão do Bootstrap é amarelo) */
+  --rb-urgente: #dc3545;
+}
+
+/* Badges de status */
+.status-success { background: var(--rb-ok); color: #fff; }
+.status-warning { background: var(--rb-aviso); color: #fff; }
+.status-danger  { background: var(--rb-urgente); color: #fff; }
+
+/* Cards do painel */
+.card-resumo { border: 0; border-left: .35rem solid var(--bs-secondary); transition: transform .1s; }
+.card-resumo:hover { transform: translateY(-2px); }
+.card-resumo.ok      { border-left-color: var(--rb-ok); }
+.card-resumo.aviso   { border-left-color: var(--rb-aviso); }
+.card-resumo.urgente { border-left-color: var(--rb-urgente); }
+.card-resumo .valor  { font-size: 2rem; font-weight: 700; line-height: 1; }
+.card-resumo.ativo   { box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .35) !important; }
+
+/* Tabela de estoque: linha tingida conforme o status */
+tr.linha-warning > td { background-color: #fff4e6; }
+tr.linha-danger  > td { background-color: #fdecee; }
+.cod { font-family: var(--bs-font-monospace); font-weight: 600; }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Seletor de tipo de movimentação (botões grandes, bons para celular) */
+.tipo-mov .btn { padding: .75rem 0; font-weight: 600; }
+
+/* Caixa de saldo do produto selecionado */
+#info-saldo { min-height: 3.5rem; }
+
+/* Formulários: campo obrigatório */
+.form-label.obrigatorio::after { content: " *"; color: var(--rb-urgente); }
+
+.navbar .nav-link.active { font-weight: 600; }
+.table > :not(caption) > * > * { vertical-align: middle; }

@@ -28,6 +28,14 @@ class BootstrapMixin:
                 css = "form-control"
             w.attrs["class"] = f"{w.attrs.get('class', '')} {css}".strip()
 
+    def full_clean(self):
+        super().full_clean()
+        # Campos com erro ganham a borda vermelha do Bootstrap.
+        for nome in self.errors:
+            if nome in self.fields:
+                w = self.fields[nome].widget
+                w.attrs["class"] = f"{w.attrs.get('class', '')} is-invalid".strip()
+
 
 def campo_quantidade(label, **kwargs):
     """

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% load estoque_tags %}
+{% block title %}Movimentar{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-3"><i class="bi bi-arrow-left-right"></i> Registrar movimentação</h1>
+
+    <form method="post" class="card shadow-sm border-0" novalidate id="form-mov">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="card-body p-4">
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>
+        {% endif %}
+
+        {# Tipo: três botões grandes #}
+        <div class="btn-group w-100 tipo-mov mb-4" role="group" aria-label="Tipo de movimentação">
+          {% for r in form.tipo %}
+            {{ r.tag }}
+            <label class="btn {% if r.data.value == 'ENTRADA' %}btn-outline-success{% elif r.data.value == 'SAIDA' %}btn-outline-danger{% else %}btn-outline-info{% endif %}" for="{{ r.id_for_label }}">
+              {% if r.data.value == 'ENTRADA' %}<i class="bi bi-box-arrow-in-down"></i>{% elif r.data.value == 'SAIDA' %}<i class="bi bi-box-arrow-up"></i>{% else %}<i class="bi bi-arrow-counterclockwise"></i>{% endif %}
+              {{ r.choice_label }}
+            </label>
+          {% endfor %}
+        </div>
+        {% for erro in form.tipo.errors %}<div class="text-danger small mb-3">{{ erro }}</div>{% endfor %}
+
+        {# Produto: campo de busca que filtra a lista #}
+        <div class="mb-3">
+          <label class="form-label obrigatorio" for="{{ form.produto.id_for_label }}">Produto</label>
+          <input type="search" class="form-control form-control-sm mb-2" id="busca-produto"
+                 placeholder="Digite para filtrar por código, descrição ou local…" autocomplete="off">
+          {{ form.produto }}
+          {% for erro in form.produto.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+        </div>
+
+        <div id="info-saldo" class="alert alert-light border small py-2 mb-3 d-none"></div>
+
+        <div class="row">
+          <div class="col-sm-5">{% include "includes/campo.html" with campo=form.quantidade %}</div>
+        </div>
+
+        {# Campos exigidos só na saída (o JavaScript marca/desmarca o asterisco) #}
+        <div class="row" id="campos-saida">
+          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.setor %}</div>
+          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.pessoa_retirou %}</div>
+        </div>
+        {% include "includes/campo.html" with campo=form.observacao %}
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-lg flex-fill" id="btn-salvar">
+            <i class="bi bi-check2-circle"></i> Registrar
+          </button>
+          {% if next %}<a href="{{ next }}" class="btn btn-outline-secondary btn-lg">Voltar</a>{% endif %}
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <h2 class="h6 text-secondary text-uppercase mt-lg-5 mb-3">Seus últimos lançamentos</h2>
+    <div class="list-group shadow-sm">
+      {% for m in ultimas %}
+        <div class="list-group-item">
+          <div class="d-flex justify-content-between">
+            <span>{% badge_tipo m %} <span class="cod ms-1">{{ m.produto.codigo }}</span></span>
+            <small class="text-secondary">{{ m.data_hora|date:"d/m H:i" }}</small>
+          </div>
+          <div class="small mt-1">
+            {{ m.quantidade|qtd }} {{ m.produto.unidade_medida }} · {{ m.produto.descricao }}
+            {% if m.setor %}<span class="text-secondary">· {{ m.setor }}{% if m.pessoa_retirou %} ({{ m.pessoa_retirou }}){% endif %}</span>{% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <div class="list-group-item text-secondary small">Nenhum lançamento ainda.</div>
+      {% endfor %}
+    </div>
+    <a href="{% url 'historico' %}" class="btn btn-link px-0 mt-2"><i class="bi bi-clock-history"></i> Ver histórico</a>
+  </div>
+</div>
+
+{{ produtos_info|json_script:"produtos-info" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const info = JSON.parse(document.getElementById("produtos-info").textContent);
+  const sel = document.getElementById("{{ form.produto.id_for_label }}");
+  const busca = document.getElementById("busca-produto");
+  const caixa = document.getElementById("info-saldo");
+  const qtd = document.getElementById("{{ form.quantidade.id_for_label }}");
+  const radios = document.querySelectorAll('input[name="tipo"]');
+  const labelsSaida = document.querySelectorAll('#campos-saida .form-label');
+
+  const tipoAtual = () => (document.querySelector('input[name="tipo"]:checked') || {}).value;
+  const numero = (txt) => parseFloat(String(txt).replace(/\./g, "").replace(",", ".")) || 0;
+  const corBadge = {success: "status-success", warning: "status-warning", danger: "status-danger"};
+
+  // Mostra o saldo disponível do produto escolhido e avisa se a saída passar do saldo.
+  function atualizarSaldo() {
+    const p = info[sel.value];
+    if (!p) { caixa.classList.add("d-none"); return; }
+    let html = `Saldo disponível: <strong>${p.saldo} ${p.un}</strong> ` +
+               `<span class="badge rounded-pill ${corBadge[p.cor]} ms-1">${p.status}</span>`;
+    if (tipoAtual() === "SAIDA" && qtd.value && numero(qtd.value) > numero(p.saldo)) {
+      html += `<div class="text-danger fw-semibold mt-1"><i class="bi bi-exclamation-octagon"></i> ` +
+              `A quantidade é maior que o saldo disponível.</div>`;
+    }
+    caixa.innerHTML = html;
+    caixa.classList.remove("d-none");
+  }
+
+  // Setor e pessoa são obrigatórios apenas na saída.
+  function atualizarTipo() {
+    labelsSaida.forEach((l) => l.classList.toggle("obrigatorio", tipoAtual() === "SAIDA"));
+    atualizarSaldo();
+  }
+
+  // Filtra a lista de produtos enquanto digita.
+  busca.addEventListener("input", () => {
+    const termo = busca.value.trim().toLowerCase();
+    let primeiro = null;
+    for (const opt of sel.options) {
+      if (!opt.value) continue;
+      const ok = opt.text.toLowerCase().includes(termo);
+      opt.hidden = !ok;
+      if (ok && !primeiro) primeiro = opt;
+    }
+    // Se o item selecionado sumiu do filtro (ou nada foi escolhido), seleciona o primeiro visível.
+    if (termo && primeiro && (!sel.value || sel.selectedOptions[0].hidden)) {
+      sel.value = primeiro.value;
+      atualizarSaldo();
+    }
+  });
+
+  sel.addEventListener("change", atualizarSaldo);
+  qtd.addEventListener("input", atualizarSaldo);
+  radios.forEach((r) => r.addEventListener("change", atualizarTipo));
+  atualizarTipo();
+
+  // Evita lançamento duplicado por clique duplo.
+  document.getElementById("form-mov").addEventListener("submit", () => {
+    const b = document.getElementById("btn-salvar");
+    b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Registrando…';
+  });
+
+  if (!sel.value) busca.focus(); else qtd.focus();
+})();
+</script>
+{% endblock %}

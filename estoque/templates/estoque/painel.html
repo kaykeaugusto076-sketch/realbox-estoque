@@ -1,19 +1,125 @@
 {% extends "base.html" %}
+{% load estoque_tags %}
 {% block title %}Painel{% endblock %}
 
 {% block content %}
-<h1 class="h4">Olá, {{ user.first_name|default:user.username }}!</h1>
-<p class="text-secondary">
-  Você está conectado como <strong>{{ perfil_usuario|default:"usuário sem perfil" }}</strong>.
-</p>
-
-{% if not perfil_usuario %}
-  <div class="alert alert-warning">
-    Seu usuário ainda não tem um perfil de acesso. Peça ao administrador para liberar.
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0">Painel de estoque</h1>
+    <small class="text-secondary">Olá, {{ user.first_name|default:user.username }} · {{ perfil_usuario }}</small>
   </div>
-{% endif %}
-
-<div class="alert alert-light border">
-  <i class="bi bi-cone-striped"></i> Painel de estoque em construção (Etapa 5).
+  {% if perms.estoque.add_movimentacao %}
+    <a href="{% url 'movimentar' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nova movimentação</a>
+  {% endif %}
 </div>
+
+{# Cards de resumo: clicar filtra a tabela pelo status #}
+{% with st=filtro.status.value %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <a href="?" class="text-decoration-none">
+      <div class="card card-resumo shadow-sm h-100 {% if not st %}ativo{% endif %}"><div class="card-body">
+        <div class="text-secondary small text-uppercase">Total de itens</div>
+        <div class="valor text-body">{{ cards.total }}</div>
+        <i class="bi bi-boxes text-secondary"></i>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="?status=OK" class="text-decoration-none">
+      <div class="card card-resumo ok shadow-sm h-100 {% if st == 'OK' %}ativo{% endif %}"><div class="card-body">
+        <div class="text-secondary small text-uppercase">OK</div>
+        <div class="valor" style="color:var(--rb-ok)">{{ cards.ok }}</div>
+        <i class="bi bi-check-circle-fill" style="color:var(--rb-ok)"></i>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="?status=AVISO" class="text-decoration-none">
+      <div class="card card-resumo aviso shadow-sm h-100 {% if st == 'AVISO' %}ativo{% endif %}"><div class="card-body">
+        <div class="text-secondary small text-uppercase">Aviso</div>
+        <div class="valor" style="color:var(--rb-aviso)">{{ cards.aviso }}</div>
+        <i class="bi bi-exclamation-triangle-fill" style="color:var(--rb-aviso)"></i>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="?status=URGENTE" class="text-decoration-none">
+      <div class="card card-resumo urgente shadow-sm h-100 {% if st == 'URGENTE' %}ativo{% endif %}"><div class="card-body">
+        <div class="text-secondary small text-uppercase">Urgente</div>
+        <div class="valor" style="color:var(--rb-urgente)">{{ cards.urgente }}</div>
+        <i class="bi bi-x-octagon-fill" style="color:var(--rb-urgente)"></i>
+      </div></div>
+    </a>
+  </div>
+</div>
+{% endwith %}
+
+{# Busca e filtros #}
+<form method="get" class="card card-body shadow-sm border-0 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-5">
+      <label class="form-label small mb-1" for="{{ filtro.q.id_for_label }}">{{ filtro.q.label }}</label>
+      <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>{{ filtro.q }}
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small mb-1" for="{{ filtro.categoria.id_for_label }}">{{ filtro.categoria.label }}</label>
+      {{ filtro.categoria }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1" for="{{ filtro.status.id_for_label }}">{{ filtro.status.label }}</label>
+      {{ filtro.status }}
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button class="btn btn-dark flex-fill" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+      <a class="btn btn-outline-secondary" href="?" title="Limpar filtros"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </div>
+</form>
+
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Código</th><th>Descrição</th><th class="d-none d-md-table-cell">Categoria</th>
+          <th>Local</th><th class="num">Saldo</th>
+          <th class="num d-none d-lg-table-cell">Mín.</th><th class="num d-none d-lg-table-cell">Alerta</th>
+          <th>Status</th>
+          {% if perms.estoque.add_movimentacao %}<th class="text-end">Movimentar</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in produtos %}
+        <tr class="{% if p.status != 'OK' %}linha-{{ p.status_cor }}{% endif %}">
+          <td class="cod">{{ p.codigo }}</td>
+          <td>{{ p.descricao }}</td>
+          <td class="d-none d-md-table-cell text-secondary">{{ p.categoria }}</td>
+          <td><span class="badge text-bg-light border">{{ p.localizacao|default:"—" }}</span></td>
+          <td class="num fw-semibold">{{ p.saldo_atual|qtd }} <small class="text-secondary">{{ p.unidade_medida }}</small></td>
+          <td class="num d-none d-lg-table-cell text-secondary">{{ p.estoque_minimo|qtd }}</td>
+          <td class="num d-none d-lg-table-cell text-secondary">{{ p.estoque_alerta|qtd }}</td>
+          <td>{% badge_status p.status %}</td>
+          {% if perms.estoque.add_movimentacao %}
+          <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Atalhos de movimentação">
+              <a class="btn btn-outline-danger" title="Saída" href="{% url 'movimentar' %}?produto={{ p.pk }}&tipo=SAIDA&next={{ request.get_full_path|urlencode }}"><i class="bi bi-box-arrow-up"></i><span class="d-none d-xl-inline"> Saída</span></a>
+              <a class="btn btn-outline-success" title="Entrada" href="{% url 'movimentar' %}?produto={{ p.pk }}&tipo=ENTRADA&next={{ request.get_full_path|urlencode }}"><i class="bi bi-box-arrow-in-down"></i><span class="d-none d-xl-inline"> Entrada</span></a>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" class="text-center text-secondary py-5">
+          <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+          {% if filtro.is_bound %}Nenhum produto encontrado com esses filtros.{% else %}Nenhum produto cadastrado ainda.{% endif %}
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/paginacao.html" %}
 {% endblock %}

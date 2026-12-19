@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Editar {{ object.username }}{% else %}Novo usuário{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-9 col-lg-6">
+    <nav aria-label="breadcrumb"><ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'usuario_lista' %}">Usuários</a></li>
+      <li class="breadcrumb-item active">{% if object %}{{ object.username }}{% else %}Novo{% endif %}</li>
+    </ol></nav>
+    <h1 class="h4 mb-3">{% if object %}Editar usuário <span class="text-secondary">{{ object.username }}</span>{% else %}Novo usuário{% endif %}</h1>
+
+    <form method="post" class="card shadow-sm border-0" novalidate autocomplete="off">
+      {% csrf_token %}
+      <div class="card-body p-4">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        {% if form.username %}{% include "includes/campo.html" with campo=form.username %}{% endif %}
+        <div class="row">
+          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.first_name %}</div>
+          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.last_name %}</div>
+        </div>
+        {% include "includes/campo.html" with campo=form.email %}
+
+        <div class="p-3 bg-body-tertiary rounded mb-3">
+          {% include "includes/campo.html" with campo=form.perfil %}
+          {% if form.is_active %}{% include "includes/campo.html" with campo=form.is_active %}{% endif %}
+        </div>
+
+        {% if form.password1 %}
+          <div class="row">
+            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password1 %}</div>
+            <div class="col-sm-6">{% include "includes/campo.html" with campo=form.password2 %}</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="card-footer bg-body d-flex justify-content-between gap-2 p-3">
+        {% if object %}
+          <a href="{% url 'usuario_senha' object.pk %}" class="btn btn-outline-secondary"><i class="bi bi-key"></i> Trocar senha</a>
+        {% else %}<span></span>{% endif %}
+        <div class="d-flex gap-2">
+          <a href="{% url 'usuario_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load estoque_tags %}
+{% block title %}Histórico{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0"><i class="bi bi-clock-history"></i> Histórico de movimentações</h1>
+    {% if not completo %}
+      <small class="text-secondary">Mostrando apenas os lançamentos feitos por você.</small>
+    {% endif %}
+  </div>
+  <a class="btn btn-outline-success" href="{% querystring exportar='csv' page=None %}">
+    <i class="bi bi-file-earmark-spreadsheet"></i> Exportar (Excel/CSV)
+  </a>
+</div>
+
+<form method="get" class="card card-body shadow-sm border-0 mb-3">
+  <div class="row g-2 align-items-end">
+    {% for campo in filtro %}
+      <div class="col-6 col-md-4 col-xl-2">
+        <label class="form-label small mb-1" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+        {% for erro in campo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="col-12 col-xl-2 d-flex gap-2">
+      <button class="btn btn-dark flex-fill" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+      <a class="btn btn-outline-secondary" href="?" title="Limpar filtros"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </div>
+</form>
+
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover table-sm mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Data/hora</th><th>Tipo</th><th>Produto</th><th class="num">Qtd.</th>
+          <th class="num d-none d-md-table-cell">Saldo após</th><th>Setor</th>
+          <th class="d-none d-md-table-cell">Retirado por</th><th class="d-none d-lg-table-cell">Operador</th>
+          <th class="d-none d-xl-table-cell">Observação</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for m in movimentacoes %}
+        <tr>
+          <td class="text-nowrap">{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+          <td>{% badge_tipo m %}</td>
+          <td><span class="cod">{{ m.produto.codigo }}</span> <span class="text-secondary">{{ m.produto.descricao }}</span></td>
+          <td class="num fw-semibold {% if m.tipo == 'SAIDA' %}text-danger{% else %}text-success{% endif %}">
+            {% if m.tipo == 'SAIDA' %}−{% else %}+{% endif %}{{ m.quantidade|qtd }} <small class="text-secondary">{{ m.produto.unidade_medida }}</small>
+          </td>
+          <td class="num d-none d-md-table-cell text-secondary">{{ m.saldo_apos|qtd|default:"—" }}</td>
+          <td>{{ m.setor|default:"—" }}</td>
+          <td class="d-none d-md-table-cell">{{ m.pessoa_retirou|default:"—" }}</td>
+          <td class="d-none d-lg-table-cell text-secondary">{{ m.usuario_operador.get_full_name|default:m.usuario_operador.username }}</td>
+          <td class="d-none d-xl-table-cell small text-secondary">{{ m.observacao|truncatechars:60 }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" class="text-center text-secondary py-5">
+          <i class="bi bi-inbox fs-2 d-block mb-2"></i>Nenhuma movimentação encontrada.
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/paginacao.html" %}
+{% endblock %}

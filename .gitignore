@@ -35,3 +35,6 @@ Thumbs.db
 
 # Arquivos soltos
 *.zip
+
+# Configuracoes locais do Claude Code
+.claude/

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sem perfil de acesso{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-8 col-lg-6 text-center">
+    <i class="bi bi-person-lock display-3 text-secondary"></i>
+    <h1 class="h4 mt-3">Seu usuário ainda não tem um perfil de acesso</h1>
+    <p class="text-secondary">
+      Olá, {{ user.first_name|default:user.username }}. O login funcionou, mas o administrador
+      ainda precisa definir o seu perfil (Funcionário, Gestor ou Administrador).
+    </p>
+    <p class="text-secondary">Assim que ele liberar, é só atualizar esta página.</p>
+  </div>
+</div>
+{% endblock %}

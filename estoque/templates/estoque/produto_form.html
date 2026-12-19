@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load estoque_tags %}
+{% block title %}{% if object %}Editar {{ object.codigo }}{% else %}Novo produto{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-7">
+    <nav aria-label="breadcrumb"><ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'produto_lista' %}">Produtos</a></li>
+      <li class="breadcrumb-item active">{% if object %}{{ object.codigo }}{% else %}Novo{% endif %}</li>
+    </ol></nav>
+    <h1 class="h4 mb-3">{% if object %}Editar produto{% else %}Novo produto{% endif %}</h1>
+
+    <form method="post" class="card shadow-sm border-0" novalidate>
+      {% csrf_token %}
+      <div class="card-body p-4">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        <h2 class="h6 text-secondary text-uppercase mb-3">Identificação</h2>
+        <div class="row">
+          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.codigo %}</div>
+          <div class="col-sm-8">{% include "includes/campo.html" with campo=form.descricao %}</div>
+          <div class="col-sm-6">{% include "includes/campo.html" with campo=form.categoria %}</div>
+          <div class="col-sm-3">{% include "includes/campo.html" with campo=form.localizacao %}</div>
+          <div class="col-sm-3">{% include "includes/campo.html" with campo=form.unidade_medida %}</div>
+        </div>
+
+        <h2 class="h6 text-secondary text-uppercase mt-2 mb-3">Níveis de estoque</h2>
+        <div class="row">
+          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_minimo %}</div>
+          <div class="col-sm-4">{% include "includes/campo.html" with campo=form.estoque_alerta %}</div>
+          {% if form.saldo_inicial %}
+            <div class="col-sm-4">{% include "includes/campo.html" with campo=form.saldo_inicial %}</div>
+          {% else %}
+            <div class="col-sm-4">
+              <label class="form-label">Saldo atual</label>
+              <div class="form-control-plaintext fw-semibold">
+                {{ object.saldo_atual|qtd }} {{ object.unidade_medida }} {% badge_status object.status_estoque %}
+              </div>
+              <div class="form-text">Altere o saldo pela tela <a href="{% url 'movimentar' %}?produto={{ object.pk }}">Movimentar</a>.</div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-footer bg-body d-flex justify-content-end gap-2 p-3">
+        <a href="{% url 'produto_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

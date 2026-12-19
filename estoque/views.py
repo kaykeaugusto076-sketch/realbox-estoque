@@ -135,7 +135,8 @@ class MovimentarView(Permissao, FormView):
         }
         ctx["ultimas"] = (Movimentacao.objects.filter(usuario_operador=self.request.user)
                           .select_related("produto", "setor")[:5])
-        ctx["next"] = self.request.GET.get("next", "")
+        # Só repassa `next` se for um endereço do próprio sistema (usado no botão "Voltar").
+        ctx["next"] = _url_segura(self.request, self.request.GET.get("next") or self.request.POST.get("next"), "")
         return ctx
 
     def form_valid(self, form):
