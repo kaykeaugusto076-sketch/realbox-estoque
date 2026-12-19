@@ -1,6 +1,6 @@
 # Real Box · Controle de Insumos
 
-Sistema web para controlar o estoque de insumos da **Real Box**: entradas, saídas e devoluções, com saldo sempre correto, alertas de estoque baixo, histórico completo e controle de acesso por perfil.
+Sistema web para controlar o estoque de insumos da **Real Box**: entradas, saídas e devoluções, com saldo sempre correto, alertas de estoque baixo, histórico completo e controle de acesso por tarefa, ajustável pessoa a pessoa.
 
 Feito com **Django 6 + PostgreSQL**, telas em **Bootstrap 5** (funcionam bem no celular) e pronto para rodar em produção no Windows ou no Linux.
 
@@ -16,7 +16,7 @@ Feito com **Django 6 + PostgreSQL**, telas em **Bootstrap 5** (funcionam bem no 
 ## Sumário
 
 - [Funcionalidades](#funcionalidades)
-- [Perfis de acesso](#perfis-de-acesso)
+- [Perfis e tarefas](#perfis-e-tarefas)
 - [Regras de negócio](#regras-de-negócio)
 - [Tecnologias](#tecnologias)
 - [Instalação (desenvolvimento)](#instalação-desenvolvimento)
@@ -36,11 +36,11 @@ Feito com **Django 6 + PostgreSQL**, telas em **Bootstrap 5** (funcionam bem no 
 | Tela | O que faz |
 |---|---|
 | **Painel** (`/`) | Cards com total de itens e quantos estão **OK**, em **Aviso** e **Urgentes** (clique para filtrar). Tabela com busca por código, descrição ou localização, filtros por categoria e status, badges coloridos e atalhos de Saída/Entrada em cada linha. |
-| **Movimentar** (`/movimentar/`) | Registra **Entrada**, **Saída** ou **Devolução**. Mostra o saldo disponível ao escolher o produto, avisa antes de enviar se a saída passar do saldo, aceita vírgula (`2,5`) e alerta quando o item entra em Aviso/Urgente. |
+| **Movimentar** (`/movimentar/`) | Registra **Entrada**, **Saída** ou **Devolução**, mostrando só os campos de cada tipo (entrada: sem setor nem pessoa; saída: setor e pessoa que retirou; devolução: setor e **motivo**). Mostra o saldo disponível ao escolher o produto, avisa antes de enviar se a saída passar do saldo, aceita vírgula (`2,5`) e alerta quando o item entra em Aviso/Urgente. |
 | **Histórico** (`/historico/`) | Todas as movimentações com filtros por período, produto, setor e tipo, e **exportação para Excel (CSV)**. Mostra o saldo após cada lançamento. |
 | **Produtos / Categorias / Setores** | Cadastros com ativar/inativar (nada é apagado). Produto novo pode ter **saldo inicial**, que entra no histórico como uma entrada. |
-| **Usuários** (`/usuarios/`) | O Administrador cria acessos, define o perfil, desativa usuários e redefine senhas. |
-| **Login** (`/login/`) | Todas as páginas exigem login; cada tela confere a permissão do perfil. |
+| **Usuários** (`/usuarios/`) | O Administrador cria acessos, escolhe o perfil, **liga ou desliga cada tarefa** da pessoa com um clique, desativa usuários e redefine senhas. |
+| **Login** (`/login/`) | Todas as páginas exigem login; cada tela confere se a tarefa está liberada para o usuário. |
 
 ### Status do estoque
 
@@ -52,10 +52,26 @@ Feito com **Django 6 + PostgreSQL**, telas em **Bootstrap 5** (funcionam bem no 
 
 ---
 
-## Perfis de acesso
+## Perfis e tarefas
 
-| Permissão | Funcionário | Gestor | Administrador |
+O acesso é controlado por **tarefas**. Em **Usuários → Editar** (ou no Django Admin → Usuários), cada tarefa tem uma chave liga/desliga: o Administrador clica, liga ou desliga o que quiser e salva.
+
+| Tarefa | Funcionário | Gestor | Administrador |
 |---|:---:|:---:|:---:|
+| Ver o painel de estoque | ✅ | ✅ | ✅ |
+| Registrar entradas, saídas e devoluções | ✅ | ✅ | ✅ |
+| Ver o histórico completo (sem ela, cada um vê só os próprios lançamentos) | | ✅ | ✅ |
+| Cadastrar e editar produtos | | ✅ | ✅ |
+| Cadastrar e editar categorias | | ✅ | ✅ |
+| Cadastrar e editar setores | | ✅ | ✅ |
+| Gerenciar usuários e acessos (inclui o Django Admin) | | | ✅ |
+
+- O **perfil** (Funcionário, Gestor, Administrador) é o ponto de partida: ao escolher um perfil, as tarefas da tabela são marcadas. Depois cada pessoa pode ser ajustada à parte; a lista de usuários mostra "personalizado" quando alguém foge do padrão.
+- Cada tarefa equivale a uma ou mais **permissões do Django**, gravadas no próprio usuário (`estoque/acesso.py`). Os grupos guardam só o nome do perfil.
+- **Proteções:** ninguém bloqueia a própria tarefa de gerenciar usuários nem desativa a si mesmo; o superusuário (administrador principal) tem sempre acesso total e só ele altera outro superusuário.
+- Quem não tem o painel liberado é levado para a primeira tela permitida.
+
+---|:---:|:---:|:---:|
 | Ver painel de estoque | ✅ | ✅ | ✅ |
 | Registrar entrada / saída / devolução | ✅ | ✅ | ✅ |
 | Histórico | só os próprios lançamentos | completo | completo |
@@ -72,6 +88,7 @@ Os perfis são **Grupos do Django**, criados e sincronizados automaticamente a c
 - **O saldo só muda por movimentação.** Toda alteração passa por uma única função (`estoque/services.py`), dentro de `transaction.atomic()` e com `select_for_update()`. Se duas pessoas derem saída do mesmo item ao mesmo tempo, a segunda espera a primeira e vê o saldo atualizado: **o saldo nunca fica negativo nem inconsistente**.
 - **Saída maior que o saldo é bloqueada** com mensagem clara: *"Saldo insuficiente. Disponível: 3 UN; solicitado: 5."*
 - **Na saída, setor e pessoa que retirou são obrigatórios.**
+- **Na devolução, o motivo é obrigatório** (o setor é opcional). Na entrada, setor e pessoa não se aplicam e são descartados.
 - **Quantidade sempre maior que zero**; frações permitidas (até 3 casas) para KG, L e M.
 - **Estoque de alerta ≥ estoque mínimo.**
 - **Nada é excluído** (soft delete): produtos, categorias e setores são inativados e o histórico fica preservado.
@@ -150,7 +167,7 @@ python manage.py popular_demo --usuarios
 python manage.py runserver
 ```
 
-Cria 18 produtos em vários status, setores, categorias, dezenas de movimentações e os usuários `joao` (Funcionário), `renan` (Gestor) e `admin.demo` (Administrador). O comando se recusa a rodar com `DEBUG=False` ou em um banco que já tenha produtos.
+Cria 18 produtos em vários status, setores, categorias, dezenas de movimentações e os usuários `joao` (Funcionário), `renan` (Gestor) e `admin.demo` (Administrador), com a senha de `REALBOX_DEMO_PASSWORD` (variável de ambiente ou `.env`). O comando se recusa a rodar com `DEBUG=False` ou em um banco que já tenha produtos.
 
 ---
 
@@ -162,7 +179,7 @@ python -m coverage run manage.py test       # com cobertura
 python -m coverage report                   # ~95%
 ```
 
-Os testes cobrem: soma e subtração do saldo, bloqueio de saldo negativo, cálculo do status (incluindo os limites exatos), constraints do banco, **duas saídas simultâneas** (threads com conexões reais), formulários, a **matriz de permissões** de todas as telas para cada perfil, exportação CSV, proteção contra *open redirect*, páginas de erro e os comandos de gerenciamento.
+Os testes cobrem: soma e subtração do saldo, bloqueio de saldo negativo, cálculo do status (incluindo os limites exatos), constraints do banco, **duas saídas simultâneas** (threads com conexões reais), formulários, a **matriz de permissões** de todas as telas para cada perfil, a liberação e o bloqueio de tarefas (no sistema e no Django Admin), exportação CSV, proteção contra *open redirect*, páginas de erro e os comandos de gerenciamento.
 
 ---
 
@@ -282,10 +299,11 @@ realbox/
 ├── estoque/
 │   ├── models.py            # Setor, Categoria, Produto, Movimentacao (+ constraints)
 │   ├── services.py          # registrar_movimentacao: transação + select_for_update
-│   ├── acesso.py            # perfis, permissões e sincronização dos grupos
+│   ├── acesso.py            # tarefas, perfis e permissões de cada usuário
 │   ├── forms.py             # formulários com Bootstrap e validações
 │   ├── views.py             # telas com checagem de permissão
 │   ├── admin.py             # Django Admin (somente leitura para movimentações)
+│   ├── admin_usuarios.py    # Django Admin → Usuários com tarefas liga/desliga
 │   ├── tests.py             # 74 testes
 │   ├── templatetags/        # filtros |qtd e badges de status
 │   ├── management/commands/ # configurar_grupos, criar_administrador, popular_demo
