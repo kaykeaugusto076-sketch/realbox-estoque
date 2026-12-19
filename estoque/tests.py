@@ -608,6 +608,18 @@ class UsuarioViewTests(BaseTestCase):
         self.assertEqual(perfil_do_usuario(maria), GESTOR)
         self.assertTrue(cliente().login(username="maria", password=SENHA))
 
+    def test_admin_cria_usuario_com_senha_simples(self):
+        r = cliente(self.admin).post("/usuarios/novo/", {
+            "username": "ze", "perfil": FUNCIONARIO, "password1": "1234", "password2": "1234"})
+        self.assertRedirects(r, "/usuarios/", fetch_redirect_response=False)
+        self.assertTrue(cliente().login(username="ze", password="1234"))
+
+    def test_admin_troca_para_senha_simples(self):
+        r = cliente(self.admin).post(f"/usuarios/{self.funcionario.pk}/senha/",
+                                     {"new_password1": "1", "new_password2": "1"})
+        self.assertRedirects(r, "/usuarios/", fetch_redirect_response=False)
+        self.assertTrue(cliente().login(username="joao", password="1"))
+
     def test_username_duplicado_ignorando_maiusculas(self):
         r = cliente(self.admin).post("/usuarios/novo/", {
             "username": "JOAO", "perfil": FUNCIONARIO, "password1": SENHA, "password2": SENHA})
@@ -683,7 +695,16 @@ class ComandosTests(TestCase):
         with self.assertRaises(CommandError), mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": SENHA}):
             call_command("criar_administrador", "--username", "CHEFE", "--no-input")
 
-    def test_criar_administrador_recusa_senha_fraca(self):
+    def test_criar_administrador_aceita_senha_simples_por_padrao(self):
+        with mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": "123"}):
+            call_command("criar_administrador", "--username", "simples", "--no-input", stdout=io.StringIO())
+        self.assertTrue(cliente().login(username="simples", password="123"))
+
+    @override_settings(AUTH_PASSWORD_VALIDATORS=[
+        {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+        {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    ])
+    def test_criar_administrador_recusa_senha_fraca_com_senha_forte_ligada(self):
         with self.assertRaises(CommandError), mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": "123"}):
             call_command("criar_administrador", "--username", "fraco", "--no-input")
         self.assertFalse(User.objects.filter(username="fraco").exists())

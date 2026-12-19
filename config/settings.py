@@ -6,11 +6,15 @@ são lidos do arquivo `.env` via python-decouple. Nunca coloque segredos
 diretamente neste arquivo.
 """
 
+import sys
 from pathlib import Path
 
 from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# `manage.py test`: os testes não dependem de ter rodado o collectstatic.
+TESTANDO = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
 
 # ---------------------------------------------------------------------------
@@ -100,12 +104,16 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ---------------------------------------------------------------------------
 # Autenticação
 # ---------------------------------------------------------------------------
+# Regras de senha forte. Por decisão da Real Box, ficam DESLIGADAS por padrão:
+# cada usuário escolhe a senha que quiser (inclusive curta ou só números).
+# Para voltar a exigir senha forte, defina SENHA_FORTE=True no .env.
+SENHA_FORTE = config('SENHA_FORTE', default=False, cast=bool)
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
-]
+] if SENHA_FORTE else []
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'painel'
@@ -139,7 +147,7 @@ STORAGES = {
         # (cache eterno seguro); exige rodar `collectstatic` antes de subir.
         # Desenvolvimento/testes: storage simples, sem precisar de collectstatic.
         'BACKEND': (
-            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if (DEBUG or TESTANDO)
             else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
         ),
     },
