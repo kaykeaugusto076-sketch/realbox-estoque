@@ -106,4 +106,6 @@ def definir_perfil(user, perfil):
     user.groups.remove(*Group.objects.filter(name__in=PERFIS))
     user.groups.add(Group.objects.get(name=perfil))
     user.is_staff = perfil == ADMINISTRADOR
-    user.save(update_fields=["is_staff"])
+    if perfil != ADMINISTRADOR:
+        user.is_superuser = False  # o perfil escolhido é o que vale
+    user.save(update_fields=["is_staff", "is_superuser"])
