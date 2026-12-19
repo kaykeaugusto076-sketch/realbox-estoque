@@ -1,0 +1,5 @@
+# Normaliza finais de linha no repositório
+* text=auto
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+*.py  text eol=lf

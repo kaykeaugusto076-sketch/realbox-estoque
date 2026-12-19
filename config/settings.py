@@ -157,29 +157,76 @@ MESSAGE_TAGS = {messages.ERROR: 'danger'}
 # ---------------------------------------------------------------------------
 # E-mail (console em dev)
 # ---------------------------------------------------------------------------
+# O sistema não envia e-mails hoje (senhas são redefinidas pelo Administrador).
+# Em produção fica configurado SMTP, pronto para uso futuro via .env.
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
+    'default': (
+        {'BACKEND': 'django.core.mail.backends.console.EmailBackend'} if DEBUG else {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': config('EMAIL_HOST', default='localhost'),
+                'port': config('EMAIL_PORT', default=25, cast=int),
+                'username': config('EMAIL_HOST_USER', default=''),
+                'password': config('EMAIL_HOST_PASSWORD', default=''),
+                'use_tls': config('EMAIL_USE_TLS', default=False, cast=bool),
+            },
+        }
+    ),
 }
 
 
 # ---------------------------------------------------------------------------
 # Endurecimento de segurança — ativado automaticamente quando DEBUG=False
 # ---------------------------------------------------------------------------
+USE_HTTPS = config('USE_HTTPS', default=False, cast=bool)
+
 if not DEBUG:
-    SESSION_COOKIE_SECURE = config('USE_HTTPS', default=False, cast=bool)
-    CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
     X_FRAME_OPTIONS = 'DENY'
+    SESSION_COOKIE_HTTPONLY = True
+
+    if USE_HTTPS:
+        # Só ative USE_HTTPS quando o sistema estiver atrás de HTTPS de verdade
+        # (ex.: Nginx/IIS/Caddy com certificado). Em rede interna sem HTTPS, deixe False.
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True
+        SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+        # HSTS: comece com um valor pequeno (ex.: 3600) e aumente depois de validar.
+        SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0, cast=int)
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+
+    # Atrás de um proxy reverso que termina o HTTPS e envia X-Forwarded-Proto.
+    if config('BEHIND_PROXY', default=False, cast=bool):
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # ---------------------------------------------------------------------------
-# Logs
+# Logs: console sempre; arquivo com rotação se LOG_FILE estiver definido
 # ---------------------------------------------------------------------------
+LOG_LEVEL = config('LOG_LEVEL', default='INFO')
+LOG_FILE = config('LOG_FILE', default='')
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'handlers': {'console': {'class': 'logging.StreamHandler'}},
-    'root': {'handlers': ['console'], 'level': config('LOG_LEVEL', default='INFO')},
+    'formatters': {
+        'padrao': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'padrao'},
+    },
+    'root': {'handlers': ['console'], 'level': LOG_LEVEL},
 }
+
+if LOG_FILE:
+    Path(LOG_FILE).parent.mkdir(parents=True, exist_ok=True)
+    LOGGING['handlers']['arquivo'] = {
+        'class': 'logging.handlers.RotatingFileHandler',
+        'filename': LOG_FILE,
+        'maxBytes': 5 * 1024 * 1024,  # 5 MB por arquivo
+        'backupCount': 10,
+        'encoding': 'utf-8',
+        'formatter': 'padrao',
+    }
+    LOGGING['root']['handlers'].append('arquivo')
