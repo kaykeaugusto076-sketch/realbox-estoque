@@ -6,8 +6,10 @@ são lidos do arquivo `.env` via python-decouple. Nunca coloque segredos
 diretamente neste arquivo.
 """
 
+import os
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from decouple import Csv, config
 
@@ -25,6 +27,12 @@ DEBUG = config('DEBUG', default=False, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='127.0.0.1,localhost', cast=Csv())
 # Necessário quando o sistema for acessado por IP/domínio na rede (ex.: http://192.168.0.10:8000)
 CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
+
+# Nuvem (Render): o endereço público do serviço é liberado automaticamente.
+RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_HOST}')
 
 
 # ---------------------------------------------------------------------------
@@ -82,21 +90,66 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # ---------------------------------------------------------------------------
-# Banco de dados — PostgreSQL (driver psycopg 3)
+# Banco de dados
 # ---------------------------------------------------------------------------
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': config('DB_NAME', default='realbox_estoque'),
-        'USER': config('DB_USER', default='postgres'),
-        'PASSWORD': config('DB_PASSWORD', default=''),
-        'HOST': config('DB_HOST', default='localhost'),
-        'PORT': config('DB_PORT', default='5432'),
-        # Reaproveita conexões entre requisições (melhor desempenho)
-        'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
-        'CONN_HEALTH_CHECKS': True,
+# Três formas, escolhidas pelo ambiente:
+#   1. DATABASE_URL definido (nuvem, ex.: Render) -> PostgreSQL desse endereço.
+#   2. DB_ENGINE=sqlite (versão portátil)        -> arquivo SQLite, sem instalar nada.
+#   3. Padrão                                     -> PostgreSQL com DB_NAME, DB_USER etc.
+DATABASE_URL = config('DATABASE_URL', default='')
+DB_ENGINE = config('DB_ENGINE', default='postgresql').lower()
+
+if DATABASE_URL:
+    _url = urlparse(DATABASE_URL)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': unquote(_url.path.lstrip('/')),
+            'USER': unquote(_url.username or ''),
+            'PASSWORD': unquote(_url.password or ''),
+            'HOST': _url.hostname or '',
+            'PORT': str(_url.port or 5432),
+            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
+            'CONN_HEALTH_CHECKS': True,
+        }
     }
-}
+elif DB_ENGINE == 'sqlite':
+    _arquivo = Path(config('SQLITE_PATH', default='dados/realbox.sqlite3'))
+    if not _arquivo.is_absolute():
+        _arquivo = (BASE_DIR / _arquivo).resolve()
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': _arquivo,
+            'OPTIONS': {
+                # IMMEDIATE: cada transação já começa travando a escrita. Assim duas
+                # saídas simultâneas do mesmo item ficam em fila (o select_for_update
+                # do PostgreSQL não existe no SQLite; este é o equivalente).
+                'transaction_mode': 'IMMEDIATE',
+                'timeout': 20,
+                'init_command': 'PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;',
+            },
+            # Testes em arquivo (e não em memória) para o teste de concorrência ser real.
+            'TEST': {'NAME': str(BASE_DIR / 'dados' / 'teste.sqlite3')},
+        }
+    }
+    _arquivo.parent.mkdir(parents=True, exist_ok=True)
+    if TESTANDO:
+        (BASE_DIR / 'dados').mkdir(exist_ok=True)
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': config('DB_NAME', default='realbox_estoque'),
+            'USER': config('DB_USER', default='postgres'),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default='localhost'),
+            'PORT': config('DB_PORT', default='5432'),
+            # Reaproveita conexões entre requisições (melhor desempenho)
+            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
+            'CONN_HEALTH_CHECKS': True,
+        }
+    }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -228,7 +281,8 @@ LOGGING = {
 }
 
 if LOG_FILE:
-    Path(LOG_FILE).parent.mkdir(parents=True, exist_ok=True)
+    LOG_FILE = Path(LOG_FILE) if Path(LOG_FILE).is_absolute() else (BASE_DIR / LOG_FILE).resolve()
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     LOGGING['handlers']['arquivo'] = {
         'class': 'logging.handlers.RotatingFileHandler',
         'filename': LOG_FILE,

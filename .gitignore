@@ -38,3 +38,7 @@ Thumbs.db
 
 # Configuracoes locais do Claude Code
 .claude/
+
+# Versão portátil: banco SQLite local e pacote gerado
+dados/
+dist/

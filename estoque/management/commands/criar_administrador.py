@@ -30,6 +30,10 @@ class Command(BaseCommand):
         parser.add_argument("--username", required=True)
         parser.add_argument("--nome", default="", help="Nome completo (opcional).")
         parser.add_argument(
+            "--se-nao-existir", action="store_true",
+            help="Não faz nada (e não dá erro) se o usuário já existir. Usado na nuvem a cada publicação.",
+        )
+        parser.add_argument(
             "--no-input", action="store_true",
             help=f"Não perguntar a senha; usar a variável de ambiente {ENV_SENHA}.",
         )
@@ -50,8 +54,11 @@ class Command(BaseCommand):
         return senha
 
     @transaction.atomic
-    def handle(self, *args, username, nome, no_input, **options):
+    def handle(self, *args, username, nome, no_input, se_nao_existir=False, **options):
         User = get_user_model()
+        if se_nao_existir and User.objects.filter(username__iexact=username).exists():
+            self.stdout.write(f'Usuário "{username}" já existe: nada a fazer.')
+            return
         if User.objects.filter(username__iexact=username).exists():
             raise CommandError(f'O usuário "{username}" já existe.')
 

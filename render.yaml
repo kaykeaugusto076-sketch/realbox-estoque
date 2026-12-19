@@ -1,0 +1,51 @@
+# Publicação na nuvem (Render) — "Blueprint".
+# No Render: New + > Blueprint > escolha este repositório > Apply.
+# Cria o site (realbox) e o banco PostgreSQL (realbox-db) já ligados entre si.
+#
+# Plano "free" para testar: o site "dorme" após 15 min sem uso (o primeiro acesso
+# depois disso demora ~1 min) e o banco gratuito expira em 30 dias.
+# Para uso real, troque para "starter" (site) e "basic-256mb" (banco) no painel do Render.
+
+services:
+  - type: web
+    name: realbox
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # A cada publicação: atualiza o banco, cria o admin (só na primeira vez) e sobe o site.
+    startCommand: >-
+      python manage.py migrate --noinput &&
+      python manage.py criar_administrador --username admin --nome "Administrador" --no-input --se-nao-existir &&
+      gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: realbox-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      # Senha do usuário "admin": o Render pede para você digitar ao criar o Blueprint.
+      - key: REALBOX_ADMIN_PASSWORD
+        sync: false
+      - key: DEBUG
+        value: "False"
+      - key: USE_HTTPS
+        value: "True"
+      - key: BEHIND_PROXY
+        value: "True"
+      # Na internet, senha fraca é risco: aqui exigimos senha forte.
+      - key: SENHA_FORTE
+        value: "True"
+      - key: TZ
+        value: America/Sao_Paulo
+
+databases:
+  - name: realbox-db
+    plan: free
+    region: virginia
+    databaseName: realbox_estoque
+    user: realbox

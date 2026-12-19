@@ -185,7 +185,7 @@ Os testes cobrem: soma e subtração do saldo, bloqueio de saldo negativo, cálc
 
 ## Produção no Windows
 
-> **Servidor da empresa com Remote Desktop:** siga o guia passo a passo [INSTALACAO.md](INSTALACAO.md). O script `scripts\instalar_servidor.ps1` faz a instalação completa (banco, `.env`, administrador, início automático, backup diário e atalho para todos os usuários).
+> **Colocar para a equipe usar:** veja [INSTALACAO.md](INSTALACAO.md). Há uma **versão portátil** (um ZIP com sistema, Python e banco SQLite: extrair e dar dois cliques), a **nuvem** (Render, com `render.yaml` pronto) e a instalação com PostgreSQL no servidor.
 
 1. **Ajuste o `.env`**:
    ```ini

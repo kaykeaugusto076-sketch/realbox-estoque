@@ -18,6 +18,7 @@ import io
 import re
 import os
 import threading
+from pathlib import Path
 from decimal import Decimal as D
 from unittest import mock
 
@@ -879,6 +880,33 @@ class ComandosTests(TestCase):
         self.assertEqual(perfil_do_usuario(u), ADMINISTRADOR)
         with self.assertRaises(CommandError), mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": SENHA}):
             call_command("criar_administrador", "--username", "CHEFE", "--no-input")
+
+    def test_criar_administrador_se_nao_existir_nao_troca_a_senha(self):
+        with mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": SENHA}):
+            call_command("criar_administrador", "--username", "chefe", "--no-input", stdout=io.StringIO())
+        with mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": "outra-senha"}):
+            out = io.StringIO()
+            call_command("criar_administrador", "--username", "chefe", "--no-input",
+                         "--se-nao-existir", stdout=out)
+        self.assertIn("já existe", out.getvalue())
+        self.assertTrue(cliente().login(username="chefe", password=SENHA))
+
+    def test_backup_banco(self):
+        from django.db import connection
+        if connection.vendor != "sqlite":
+            with self.assertRaises(CommandError):
+                call_command("backup_banco", stdout=io.StringIO())
+            return
+        import tempfile
+        with tempfile.TemporaryDirectory() as pasta:
+            antigo = Path(pasta) / "realbox_20000101_000000.sqlite3"
+            antigo.write_bytes(b"")
+            os.utime(antigo, (0, 0))
+            out = io.StringIO()
+            call_command("backup_banco", "--pasta", pasta, "--dias", "30", stdout=out)
+            self.assertIn("Backup criado", out.getvalue())
+            self.assertFalse(antigo.exists())
+            self.assertEqual(len(list(Path(pasta).glob("realbox_*.sqlite3"))), 1)
 
     def test_criar_administrador_aceita_senha_simples_por_padrao(self):
         with mock.patch.dict(os.environ, {"REALBOX_ADMIN_PASSWORD": "123"}):

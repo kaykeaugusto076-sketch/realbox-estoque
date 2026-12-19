@@ -1,4 +1,88 @@
-# Instalação no servidor da empresa (acesso por Remote Desktop)
+# Como colocar o Real Box para a equipe usar
+
+O sistema roda em **um lugar só** e todos acessam esse mesmo lugar, então o saldo é o
+mesmo para todo mundo, em tempo real. Há três formas; as duas primeiras são as mais simples.
+
+| | A. Portátil (servidor da empresa) | B. Nuvem (Render) | C. Servidor com PostgreSQL |
+|---|---|---|---|
+| Instalar programas | **Nenhum** | **Nenhum** | Python + PostgreSQL |
+| Como as pessoas acessam | Remote Desktop → atalho Real Box | Link na internet, de qualquer lugar | Remote Desktop → atalho Real Box |
+| Custo | R$ 0 | Grátis para testar; ~US$ 14/mês para uso real | R$ 0 |
+| Servidor ligado | Precisa | Não precisa | Precisa |
+| Backup | Automático (pasta `backups`) | Automático (Render) | Automático (pg_dump) |
+
+---
+
+## A. Versão portátil (servidor da empresa, sem instalar nada)
+
+Uma pasta com **tudo dentro**: o sistema, o Python e o banco de dados (SQLite).
+
+### Gerar o pacote (no computador de desenvolvimento)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\gerar_portatil.ps1 -ComDados
+```
+
+Gera `dist\RealBox.zip` (~26 MB) já com os usuários, produtos e histórico atuais.
+Sem `-ComDados`, o pacote vai vazio e o instalador pede a senha do `admin`.
+**Com dados, o ZIP é confidencial:** não publique nem envie por canais abertos.
+
+### Instalar no servidor
+
+1. Copie o `RealBox.zip` para o servidor e **extraia em `C:\RealBox`**.
+2. Dê **dois cliques em `Iniciar Real Box.bat`** e clique em **Sim** quando o Windows perguntar.
+3. Pronto: o navegador abre o sistema. O atalho **Real Box** aparece na área de trabalho
+   de todos que entram no servidor, e o sistema passa a ligar sozinho com o Windows.
+
+**Dar acesso:** entre como `admin` → **Usuários → Novo usuário**, crie o login de cada
+pessoa e ligue as tarefas dela. Cada pessoa entra no servidor pelo Remote Desktop e abre o atalho.
+
+Backup, restauração e atualização estão explicados no `LEIA-ME.txt` dentro da pasta.
+
+> Para 3 pessoas ao mesmo tempo no Remote Desktop, o servidor precisa dos Serviços de Área de
+> Trabalho Remota (RDS) com licenças. Sem isso, o Windows Server aceita só 2 sessões.
+
+---
+
+## B. Nuvem (Render)
+
+O sistema fica num servidor na internet: as pessoas abrem um link (ex.:
+`https://realbox.onrender.com`) no computador, no Remote Desktop ou no celular.
+
+### Publicar
+
+1. Abra **https://render.com/deploy?repo=https://github.com/kaykeaugusto076-sketch/realbox-estoque**
+   (ou, no Render: **New + → Blueprint** → escolha o repositório `realbox-estoque`).
+2. Entre com a sua conta do **GitHub**.
+3. O Render mostra o que vai criar (site `realbox` + banco `realbox-db`) e pede o valor de
+   **`REALBOX_ADMIN_PASSWORD`**: é a senha do usuário `admin`. Use uma **senha forte**
+   (8+ caracteres, não só números): na internet o sistema exige isso.
+4. Clique em **Apply** e espere a publicação (~5 min). O link aparece no topo da página do serviço `realbox`.
+
+O arquivo `render.yaml` usa o **plano gratuito** para testar: o site "dorme" após 15 min sem
+uso (o primeiro acesso depois demora ~1 min) e o banco gratuito **expira em 30 dias**.
+Para uso real, no painel do Render troque o site para **Starter** e o banco para **Basic**.
+
+### Levar os dados atuais para a nuvem (opcional)
+
+1. No Render, abra **realbox-db → Connect** e copie o **External Database URL**.
+2. Neste computador, rode e cole o endereço quando pedir (ele não aparece na tela):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\enviar_para_nuvem.ps1
+```
+
+Os usuários, tarefas, produtos e histórico são copiados. O `admin` da nuvem passa a ter
+a mesma senha do `admin` deste computador.
+
+**Atualizações:** cada envio para o GitHub publica a versão nova sozinho.
+
+---
+
+## C. Servidor com PostgreSQL (avançado)
+
+Mesma ideia da opção A, mas com PostgreSQL instalado no servidor (indicado para muitos
+usuários ou se o TI preferir um banco de dados "de verdade").
 
 Este guia coloca o Real Box em um **Windows Server** que as pessoas já acessam por
 **Conexão de Área de Trabalho Remota (Remote Desktop)**. O sistema roda uma única vez
@@ -17,7 +101,7 @@ Tempo estimado: **30 a 40 minutos**.
 
 ---
 
-## Antes de começar
+### Antes de começar
 
 | Item | Detalhe |
 |---|---|
@@ -28,7 +112,7 @@ Tempo estimado: **30 a 40 minutos**.
 
 ---
 
-## Passo 1: levar os dados atuais (no computador antigo)
+### Passo 1: levar os dados atuais (no computador antigo)
 
 Se o sistema já está em uso em outro computador, gere um backup **nele**:
 
@@ -44,7 +128,7 @@ servidor (pendrive, pasta da rede, etc.), por exemplo em `C:\Temp\`.
 
 ---
 
-## Passo 2: instalar o Python (no servidor)
+### Passo 2: instalar o Python (no servidor)
 
 1. Baixe em **https://www.python.org/downloads/windows/** (versão 3.12 ou mais nova).
 2. Na instalação, marque **"Add python.exe to PATH"**.
@@ -52,7 +136,7 @@ servidor (pendrive, pasta da rede, etc.), por exemplo em `C:\Temp\`.
    (O sistema roda como serviço do Windows; com isso o Python fica disponível para ele.)
 4. Conclua a instalação.
 
-## Passo 3: instalar o PostgreSQL (no servidor)
+### Passo 3: instalar o PostgreSQL (no servidor)
 
 1. Baixe em **https://www.enterprisedb.com/downloads/postgres-postgresql-downloads**
    (versão 18 para Windows x86-64).
@@ -61,7 +145,7 @@ servidor (pendrive, pasta da rede, etc.), por exemplo em `C:\Temp\`.
    o instalador do Real Box vai pedir essa senha uma vez.
 4. No final, **desmarque** o "Stack Builder" (não é necessário).
 
-## Passo 4: baixar o Real Box (no servidor)
+### Passo 4: baixar o Real Box (no servidor)
 
 1. Acesse **https://github.com/kaykeaugusto076-sketch/realbox-estoque**
 2. Clique em **Code → Download ZIP**.
@@ -70,7 +154,7 @@ servidor (pendrive, pasta da rede, etc.), por exemplo em `C:\Temp\`.
 
 > Quem usa Git pode fazer: `git clone https://github.com/kaykeaugusto076-sketch/realbox-estoque.git C:\RealBox`
 
-## Passo 5: rodar o instalador (no servidor)
+### Passo 5: rodar o instalador (no servidor)
 
 Abra o **PowerShell como Administrador** (botão direito no menu Iniciar → *Terminal (Administrador)*) e rode:
 
@@ -103,7 +187,7 @@ O instalador:
 No final aparece **"Pronto!"**. Se algo der errado, a mensagem em vermelho diz o motivo;
 corrija e rode o mesmo comando de novo (o que já foi feito é mantido).
 
-## Passo 6: usar
+### Passo 6: usar
 
 1. Cada pessoa entra no servidor pelo **Remote Desktop** com o próprio usuário do Windows.
 2. Abre o atalho **Real Box** na área de trabalho (ou digita `http://localhost:8000` no navegador).
@@ -117,7 +201,7 @@ pessoa e ligue as tarefas que ela pode fazer.
 
 ---
 
-## Dia a dia
+### Dia a dia
 
 | O que | Como |
 |---|---|
@@ -127,7 +211,7 @@ pessoa e ligue as tarefas que ela pode fazer.
 | Parar / iniciar o sistema | `Stop-ScheduledTask -TaskName "RealBox - Servidor"` / `Start-ScheduledTask -TaskName "RealBox - Servidor"` |
 | Ver erros | `C:\RealBox\logs\realbox.log` |
 
-### Atualizar para uma versão nova
+#### Atualizar para uma versão nova
 
 1. Faça um backup (`scripts\backup.ps1`).
 2. Pare o sistema: `Stop-ScheduledTask -TaskName "RealBox - Servidor"`
@@ -139,7 +223,7 @@ pessoa e ligue as tarefas que ela pode fazer.
 
 ---
 
-## Problemas comuns
+### Problemas comuns
 
 | Sintoma | Solução |
 |---|---|

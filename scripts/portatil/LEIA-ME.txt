@@ -1,0 +1,36 @@
+﻿REAL BOX - CONTROLE DE INSUMOS (VERSAO PORTATIL)
+================================================
+
+Nada precisa ser instalado: o sistema, o Python e o banco de dados
+ja estao dentro desta pasta.
+
+INSTALAR (uma vez, no servidor)
+  1. Extraia o ZIP em C:\RealBox (a pasta deve conter "app", "python" e este arquivo).
+  2. De dois cliques em "Iniciar Real Box.bat" e clique em "Sim" quando o Windows perguntar.
+  3. Pronto: o navegador abre o sistema. Entre com o usuario "admin".
+
+  O sistema passa a ligar sozinho junto com o Windows e o atalho "Real Box"
+  aparece na area de trabalho de todos que entram no servidor.
+
+DAR ACESSO AS PESSOAS
+  Entre como admin > Usuarios > Novo usuario. Crie um login para cada pessoa
+  e ligue as tarefas que ela pode fazer. Cada pessoa entra no servidor pelo
+  Remote Desktop e abre o atalho "Real Box".
+
+BACKUP
+  Automatico todo dia as 23:00 na pasta "backups" (guarda 30 dias).
+  Para fazer na hora: dois cliques em "Fazer backup agora.bat".
+  De vez em quando, copie a pasta "backups" para outro lugar (pendrive, nuvem).
+
+RESTAURAR UM BACKUP
+  1. PowerShell como administrador: Stop-ScheduledTask -TaskName "RealBox - Servidor"
+  2. Copie o arquivo escolhido de "backups" para "dados" com o nome realbox.sqlite3
+     (substituindo o atual).
+  3. Dois cliques em "Iniciar Real Box.bat".
+
+ATUALIZAR PARA UMA VERSAO NOVA
+  Substitua as pastas "app" e "python" pelas do ZIP novo (NAO apague "dados",
+  "backups" nem o arquivo app\.env) e de dois cliques em "Iniciar Real Box.bat".
+
+IMPORTANTE
+  A pasta "dados" contem todas as informacoes do sistema. Nao apague.
